@@ -1,6 +1,7 @@
 """Combinatorial bracelets."""
 
-from collections.abc import Hashable, Iterable
+from collections.abc import Generator, Hashable, Iterable
+from itertools import product
 from typing import Self
 
 
@@ -32,3 +33,18 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __repr__(self) -> str:
         return "Br(" + ", ".join(repr(b) for b in self) + ')'
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Representatives
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def representatives(self) -> Generator[tuple[T, ...]]:
+        if not self:
+            yield ()
+            return
+        seen_reps = set()
+        for self_oriented, offset in product([self, tuple(reversed(self))], range(len(self))):
+            rep = tuple(self_oriented)[offset:] + tuple(self_oriented)[:offset]
+            if rep not in seen_reps:
+                seen_reps.add(rep)
+                yield rep
