@@ -39,6 +39,40 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
     def representatives(self) -> Generator[tuple[T, ...]]:
+        """Yield the distinct representative tuples of this bracelet.
+
+        A representative tuple results from cutting open the bracelet and writing the beads
+        as a tuple in one of the two orientations. Equivalently, it is a cyclic rotation
+        of the defining tuple or of its reversal.
+
+        Yields
+        ------
+        tuple[T, ...]
+            A distinct tuple representing this bracelet.
+
+        Notes
+        -----
+        The tuple order is not canonical: equivalent bracelets may yield their representative
+        tuples in different orders. Bracelets of size `n` which have rotational or reflectional
+        symmetry yield fewer than the maximum possible `2n` representatives.
+
+        Examples
+        --------
+        For a bracelet with `n ≥ 3` pairwise distinct beads there are `2n` representatives:
+
+        >>> list(Bracelet(0, 1, 2).representatives())
+        [(0, 1, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0), (1, 0, 2), (0, 2, 1)]
+
+        Symmetries reduce the size of the dihedral orbit:
+
+        >>> list(Bracelet(0, 0, 1, 1).representatives())
+        [(0, 0, 1, 1), (0, 1, 1, 0), (1, 1, 0, 0), (1, 0, 0, 1)]
+
+        The empty bracelet has one representative, the empty tuple:
+
+        >>> list(Bracelet().representatives())
+        [()]
+        """
         if not self:
             yield ()
             return
