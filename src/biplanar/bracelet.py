@@ -82,3 +82,17 @@ class Bracelet[T: Hashable](tuple[T, ...]):
             if rep not in seen_reps:
                 seen_reps.add(rep)
                 yield rep
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   (In)equalities
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            return False
+        if len(self) != len(other):
+            return False
+        return any(rep == tuple(other) for rep in self.representatives())
+
+    def __ne__(self, other: object) -> bool:
+        return not self == other
