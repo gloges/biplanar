@@ -1,0 +1,22 @@
+name: Pylint
+
+on: [pull_request]
+
+jobs:
+  pylint:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.15"
+
+      - name: Install dependencies
+        run: uv sync --locked --dev
+
+      - name: Run pylint
+        run: uv run pylint $(git ls-files '*.py')
