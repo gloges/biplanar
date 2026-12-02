@@ -7,6 +7,17 @@ from typing import Self
 
 class Bracelet[T: Hashable](tuple[T, ...]):
     """A **bracelet** is a cyclic arrangement of beads, considered up to rotations and reflections.
+
+    Examples
+    --------
+    >>> Bracelet(0, 1, 2) == Bracelet(2, 0, 1)
+    True
+    >>> Bracelet(0, 1, 2, 0, 3, 3) == Bracelet(3, 0, 2, 1, 0, 3)
+    True
+    >>> Bracelet(0, 1, 2, 2) == Bracelet(1, 0, 2, 2)
+    True
+    >>> Bracelet(0, 1, 2, 3) == Bracelet(1, 0, 2, 3)
+    False
     """
 
     def __new__(cls, *beads: T) -> Self:
@@ -28,6 +39,11 @@ class Bracelet[T: Hashable](tuple[T, ...]):
         -------
         Self
             A bracelet containing the items from `beads`.
+
+        Examples
+        --------
+        >>> Bracelet.from_iterable(range(5)) == Bracelet(0, 1, 2, 3, 4)
+        True
         """
         return cls(*beads)
 
