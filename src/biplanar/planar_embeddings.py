@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from itertools import product
+import networkx as nx
 from networkx.exception import NetworkXException
 from networkx.algorithms.planarity import PlanarEmbedding
 
@@ -72,3 +73,24 @@ def add_edge_to_embedding[T](emb: PlanarEmbedding[T], u: T, v: T) -> list[Planar
             # The new embedding is not planar
             pass
     return results
+
+
+def all_planar_embeddings[T](g: nx.Graph[T]) -> list[PlanarEmbedding[T]]:
+    if not nx.is_planar(g):
+        return []
+
+    if nx.node_connectivity(g) >= 3:
+        # 'g' has a unique planar embedding
+        _, unique_emb = nx.check_planarity(g)
+        return [PlanarEmbedding(unique_emb)]
+
+    # Seed with an embedding which has the nodes of 'g' but no edges
+    emb0: PlanarEmbedding[T] = PlanarEmbedding()
+    emb0.add_nodes_from(g)
+    embeddings = [emb0]
+
+    # Add edges to the embeddings one-by-one, prioritizing those between low-degree nodes
+    for u, v in sorted(g.edges, key=lambda e: g.degree[e[0]] * g.degree[e[1]]):
+        embeddings = [emb_new for emb in embeddings for emb_new in add_edge_to_embedding(emb, u, v)]
+
+    return embeddings
