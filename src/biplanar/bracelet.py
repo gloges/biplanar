@@ -190,3 +190,6 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def without_beads(self, beads: Collection[T], /) -> Self:
         return type(self).from_iterable(b for b in self if b not in beads)
+
+    def restrict_beads(self, beads: Collection[T], /) -> Self:
+        return type(self).from_iterable(b for b in self if b in beads)
