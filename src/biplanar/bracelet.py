@@ -1,0 +1,182 @@
+"""Combinatorial bracelets."""
+
+from collections.abc import Generator, Hashable, Iterable
+from itertools import product
+from typing import Self
+
+
+class Bracelet[T: Hashable](tuple[T, ...]):
+    """A **bracelet** is a cyclic arrangement of beads, considered up to rotations and reflections.
+
+    Equivalently, a bracelet of size `n` is an orbit of `n`-tuples under the action of the dihedral
+    group `Dihₙ` whose elements cyclically permute and/or reverse the elements of the tuples.
+
+    ### Partial order
+
+    There is a natural partial order on bracelets where `br_1` is *less than or equal to*
+    `br_2` when `br_1` appears as a cyclic subsequence of `br_2`. That is, `br_1 ≤ br_2`
+    *if and only if* `br_1` can be obtained from `br_2` by removing beads.
+    This gives rise to a poset with bottom element the empty bracelet.
+
+    Examples
+    --------
+    >>> Bracelet(0, 1, 2) == Bracelet(2, 0, 1)
+    True
+    >>> Bracelet(0, 1, 2, 0, 3, 3) == Bracelet(3, 0, 2, 1, 0, 3)
+    True
+    >>> Bracelet(0, 1, 2, 2) == Bracelet(1, 0, 2, 2)
+    True
+    >>> Bracelet(0, 1, 2, 3) == Bracelet(1, 0, 2, 3)
+    False
+    >>> Bracelet() <= Bracelet(0, 1) <= Bracelet(1, 3, 0, 2) <= Bracelet(0, 1, 1, 2, 0, 3)
+    True
+    """
+
+    def __new__(cls, *beads: T) -> Self:
+        return super().__new__(cls, beads)
+
+    @classmethod
+    def from_iterable(cls, beads: Iterable[T]) -> Self:
+        """Create a bracelet from an interable of beads.
+
+        Each item yielded by `beads` becomes one bead, in iteration order.
+        This is equivalent to `cls(*beads)`.
+
+        Parameters
+        ----------
+        beads : iterable
+            A source of beads.
+
+        Returns
+        -------
+        Self
+            A bracelet containing the items from `beads`.
+
+        Examples
+        --------
+        >>> Bracelet.from_iterable(range(5)) == Bracelet(0, 1, 2, 3, 4)
+        True
+        """
+        return cls(*beads)
+
+    def __repr__(self) -> str:
+        return "Br(" + ", ".join(repr(b) for b in self) + ')'
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Representatives
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def representatives(self) -> Generator[tuple[T, ...]]:
+        """Yield the distinct representative tuples of this bracelet.
+
+        A representative tuple results from cutting open the bracelet and writing the beads
+        as a tuple in one of the two orientations. Equivalently, it is a cyclic rotation
+        of the defining tuple or of its reversal.
+
+        Yields
+        ------
+        tuple[T, ...]
+            A distinct tuple representing this bracelet.
+
+        Notes
+        -----
+        The tuple order is not canonical: equivalent bracelets may yield their representative
+        tuples in different orders. Bracelets of size `n` which have rotational or reflectional
+        symmetry yield fewer than the maximum possible `2n` representatives.
+
+        Examples
+        --------
+        For a bracelet with `n ≥ 3` pairwise distinct beads there are `2n` representatives:
+
+        >>> list(Bracelet(0, 1, 2).representatives())
+        [(0, 1, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0), (1, 0, 2), (0, 2, 1)]
+
+        Symmetries reduce the size of the dihedral orbit:
+
+        >>> list(Bracelet(0, 0, 1, 1).representatives())
+        [(0, 0, 1, 1), (0, 1, 1, 0), (1, 1, 0, 0), (1, 0, 0, 1)]
+
+        The empty bracelet has one representative, the empty tuple:
+
+        >>> list(Bracelet().representatives())
+        [()]
+        """
+        if not self:
+            yield ()
+            return
+        seen_reps = set()
+        for self_oriented, offset in product([self, tuple(reversed(self))], range(len(self))):
+            rep = tuple(self_oriented)[offset:] + tuple(self_oriented)[:offset]
+            if rep not in seen_reps:
+                seen_reps.add(rep)
+                yield rep
+
+    def __hash__(self) -> int:
+        """Return a hash consistent with bracelet equality."""
+        # Two bracelets are equal iff their sets of representatives are the same.
+        return hash(frozenset(self.representatives()))
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   (In)equalities
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def __le__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'<=' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        if not self:
+            return True
+        if len(self) > len(other):
+            return False
+        # For each representative, greedily collect each next required bead as it appears
+        rep_progress = {rep: 0 for rep in self.representatives()}
+        for i, b in enumerate(other):
+            for rep, index in rep_progress.items():
+                if rep[index] == b:
+                    rep_progress[rep] += 1
+                    if rep_progress[rep] == len(self):
+                        # This rep has collected all of its beads in the correct order
+                        return True
+            # Remove reps for which there don't remain enough beads to succeed
+            rep_progress = {
+                rep: index
+                for rep, index in rep_progress.items()
+                if len(self) - index < len(other) - i
+            }
+        return False
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'<' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        return len(self) < len(other) and self <= other
+
+    def __ge__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'>=' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        return other <= self
+
+    def __gt__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'>' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        return other < self
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            return False
+        if len(self) != len(other):
+            return False
+        return any(rep == tuple(other) for rep in self.representatives())
+
+    def __ne__(self, other: object) -> bool:
+        return not self == other
