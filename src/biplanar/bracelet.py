@@ -272,3 +272,12 @@ class Bracelet[T: Hashable](tuple[T, ...]):
         Br(0, 1)
         """
         return type(self).from_iterable(b for b in self if b in beads_to_keep)
+
+    def collapsed(self) -> Self:
+        # If all beads are identical then exactly one should be retained
+        if len(set(self)) == 1:
+            return type(self)(self[0])
+
+        # Otherwise iterate through the beads and only keep those which are distinct
+        # from their (cyclic) predecessor
+        return type(self).from_iterable(b for i, b in enumerate(self) if b != self[i-1])
