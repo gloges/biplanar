@@ -111,6 +111,11 @@ class Bracelet[T: Hashable](tuple[T, ...]):
                 seen_reps.add(rep)
                 yield rep
 
+    def __hash__(self) -> int:
+        """Return a hash consistent with bracelet equality."""
+        # Two bracelets are equal iff their sets of representatives are the same.
+        return hash(frozenset(self.representatives()))
+
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   (In)equalities
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
