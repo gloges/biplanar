@@ -8,6 +8,16 @@ from typing import Self
 class Bracelet[T: Hashable](tuple[T, ...]):
     """A **bracelet** is a cyclic arrangement of beads, considered up to rotations and reflections.
 
+    Equivalently, a bracelet of size `n` is an orbit of `n`-tuples under the action of the dihedral
+    group `Dihₙ` whose elements cyclically permute and/or reverse the elements of the tuples.
+
+    ### Partial order
+
+    There is a natural partial order on bracelets where `br_1` is *less than or equal to*
+    `br_2` when `br_1` appears as a cyclic subsequence of `br_2`. That is, `br_1 ≤ br_2`
+    *if and only if* `br_1` can be obtained from `br_2` by removing beads.
+    This gives rise to a poset with bottom element the empty bracelet.
+
     Examples
     --------
     >>> Bracelet(0, 1, 2) == Bracelet(2, 0, 1)
@@ -18,6 +28,8 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     True
     >>> Bracelet(0, 1, 2, 3) == Bracelet(1, 0, 2, 3)
     False
+    >>> Bracelet() <= Bracelet(0, 1) <= Bracelet(1, 3, 0, 2) <= Bracelet(0, 1, 1, 2, 0, 3)
+    True
     """
 
     def __new__(cls, *beads: T) -> Self:
@@ -109,7 +121,26 @@ class Bracelet[T: Hashable](tuple[T, ...]):
                 f"'<=' not supported between instances of "
                 f"'{type(self).__name__}' and '{type(other).__name__}'"
             )
-        raise NotImplementedError()
+        if not self:
+            return True
+        if len(self) > len(other):
+            return False
+        # For each representative, greedily collect each next required bead as it appears
+        rep_progress = {rep: 0 for rep in self.representatives()}
+        for i, b in enumerate(other):
+            for rep, index in rep_progress.items():
+                if rep[index] == b:
+                    rep_progress[rep] += 1
+                    if rep_progress[rep] == len(self):
+                        # This rep has collected all of its beads in the correct order
+                        return True
+            # Remove reps for which there don't remain enough beads to succeed
+            rep_progress = {
+                rep: index
+                for rep, index in rep_progress.items()
+                if len(self) - index < len(other) - i
+            }
+        return False
 
     def __lt__(self, other: object) -> bool:
         if not isinstance(other, Bracelet):
