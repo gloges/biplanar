@@ -76,13 +76,51 @@ def add_edge_to_embedding[T](emb: PlanarEmbedding[T], u: T, v: T) -> list[Planar
 
 
 def all_planar_embeddings[T](g: nx.Graph[T]) -> list[PlanarEmbedding[T]]:
+    """Return all planar embeddings of a graph.
+
+    Does not raise an error if `g` is not planar, simply returns an empty list.
+
+    If `g` is planar and 3-connected then it has a unique planar embedding, obtained from
+    :meth:`nx.check_planarity`. Otherwise, this method uses brute-force to construct planar
+    embeddings by adding edges one-by-one, prioritizing edges between low-degree nodes
+    and checking planarity at each step. The brute-force path may need to produce factorially
+    many embeddings and should be used with caution even for moderately sized graphs.
+
+    Parameters
+    ----------
+    g : networkx graph
+        A simple, undirected graph.
+
+    Returns
+    -------
+    list[PlanarEmbedding]
+        If `g` is not planar, `[]`.
+        Otherwise, the planar embeddings of `g`, including reflections if they are distinct.
+
+    Examples
+    --------
+    >>> for emb in all_planar_embeddings(nx.complete_graph(4)):
+    ...     print(list(emb.faces()))
+    [[0, 1, 3], [0, 3, 2], [0, 2, 1], [1, 2, 3]]
+    [[0, 3, 1], [0, 1, 2], [0, 2, 3], [1, 3, 2]]
+    >>> for emb in all_planar_embeddings(nx.star_graph(4)):
+    ...     print(list(emb.faces()))
+    [[0, 1, 0, 3, 0, 4, 0, 2]]
+    [[0, 1, 0, 4, 0, 3, 0, 2]]
+    [[0, 1, 0, 3, 0, 2, 0, 4]]
+    [[0, 1, 0, 4, 0, 2, 0, 3]]
+    [[0, 1, 0, 2, 0, 4, 0, 3]]
+    [[0, 1, 0, 2, 0, 3, 0, 4]]
+    >>> all_planar_embeddings(nx.complete_bipartite_graph(3, 3))
+    []
+    """
     if not nx.is_planar(g):
         return []
 
     if nx.node_connectivity(g) >= 3:
-        # 'g' has a unique planar embedding
-        _, unique_emb = nx.check_planarity(g)
-        return [PlanarEmbedding(unique_emb)]
+        # 'g' has a unique planar embedding, up to reflection
+        _, emb = nx.check_planarity(g)
+        return [PlanarEmbedding(emb), PlanarEmbedding(emb.to_directed().reverse())]
 
     # Seed with an embedding which has the nodes of 'g' but no edges
     emb0: PlanarEmbedding[T] = PlanarEmbedding()
