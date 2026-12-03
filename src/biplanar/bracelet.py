@@ -103,6 +103,38 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     #   (In)equalities
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
+    def __le__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'<=' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        raise NotImplementedError()
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'<' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        return len(self) < len(other) and self <= other
+
+    def __ge__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'>=' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        return other <= self
+
+    def __gt__(self, other: object) -> bool:
+        if not isinstance(other, Bracelet):
+            raise TypeError(
+                f"'>' not supported between instances of "
+                f"'{type(self).__name__}' and '{type(other).__name__}'"
+            )
+        return other < self
+
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Bracelet):
             return False
