@@ -6,12 +6,52 @@ from networkx.exception import NetworkXException
 from networkx.algorithms.planarity import PlanarEmbedding
 
 
-def _add_edge[T](emb: PlanarEmbedding[T], u: T, v: T) -> list[PlanarEmbedding[T]]:
-    """Add an edge to a planar embedding in all ways that preserve planarity."""
+def add_edge_to_embedding[T](emb: PlanarEmbedding[T], u: T, v: T) -> list[PlanarEmbedding[T]]:
+    """Add an edge to a planar embedding in all ways that preserve planarity.
+
+    Parameters
+    ----------
+    emb : PlanarEmbedding[T]
+        A planar embedding with valid structure.
+    u, v : T
+        Two non-adjacent nodes in the planar embedding `emb`.
+
+    Returns
+    -------
+    list[PlanarEmbedding[T]]
+        Planar embeddings formed from `emb` by adding an edge between `u` and `v`.
+
+    Raises
+    ------
+    ValueError
+        If `u` or `v` is not a node in `emb`, if `u == v`,
+        or if `emb` already has an edge between `u` and `v`.
+    NetworkXError
+        If `emb` is not a valid planar embedding.
+
+    Examples
+    --------
+    >>> _, emb = nx.check_planarity(nx.cycle_graph(5))
+    >>> for emb_augmented in add_edge_to_embedding(emb, 0, 2):
+    ...     print(list(emb_augmented.faces()))
+    [[0, 1, 2, 3, 4], [0, 4, 3, 2], [0, 2, 1]]
+    [[0, 1, 2], [0, 2, 3, 4], [0, 4, 3, 2, 1]]
+    >>> _, emb = nx.check_planarity(nx.star_graph(5))
+    >>> emb.add_node(6)
+    >>> for emb_augmented in add_edge_to_embedding(emb, 0, 6):
+    ...     print(list(emb_augmented.faces()))
+    [[0, 1, 0, 5, 0, 4, 0, 3, 0, 6, 0, 2]]
+    [[0, 1, 0, 5, 0, 4, 0, 6, 0, 3, 0, 2]]
+    [[0, 1, 0, 5, 0, 6, 0, 4, 0, 3, 0, 2]]
+    [[0, 1, 0, 6, 0, 5, 0, 4, 0, 3, 0, 2]]
+    [[0, 1, 0, 5, 0, 4, 0, 3, 0, 2, 0, 6]]
+    """
     if u not in emb:
         raise ValueError(f"u = {u!r} is not a node in the embedding")
     if v not in emb:
         raise ValueError(f"v = {v!r} is not a node in the embedding")
+    if u == v:
+        raise ValueError(f"u = v = {u!r} are not distinct nodes")
     if emb.has_edge(u, v):
         raise ValueError(f"the edge ({u!r}, {v!r}) already exists in the embedding")
     emb.check_structure()
