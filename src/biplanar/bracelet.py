@@ -203,7 +203,8 @@ class Bracelet[T: Hashable](tuple[T, ...]):
         See Also
         --------
         :meth:`Bracelet.without_beads`,
-        :meth:`Bracelet.restrict_beads`
+        :meth:`Bracelet.restrict_beads`,
+        :meth:`Bracelet.collapsed
 
         Examples
         --------
@@ -233,7 +234,8 @@ class Bracelet[T: Hashable](tuple[T, ...]):
         See Also
         --------
         :meth:`Bracelet.without_bead`,
-        :meth:`Bracelet.restrict_beads`
+        :meth:`Bracelet.restrict_beads`,
+        :meth:`Bracelet.collapsed
 
         Examples
         --------
@@ -262,7 +264,8 @@ class Bracelet[T: Hashable](tuple[T, ...]):
         See Also
         --------
         :meth:`Bracelet.without_bead`,
-        :meth:`Bracelet.without_beads`
+        :meth:`Bracelet.without_beads`,
+        :meth:`Bracelet.collapsed`
 
         Examples
         --------
@@ -274,6 +277,28 @@ class Bracelet[T: Hashable](tuple[T, ...]):
         return type(self).from_iterable(b for b in self if b in beads_to_keep)
 
     def collapsed(self) -> Self:
+        """Return this bracelet with each maximal cyclic run of identical beads reduced to one bead.
+
+        Returns
+        -------
+        Self
+            The bracelet with consecutive repetitions removed.
+
+        See Also
+        --------
+        :meth:`Bracelet.without_bead`,
+        :meth:`Bracelet.without_beads,
+        :meth:`Bracelet.restrict_beads`
+
+        Examples
+        --------
+        >> > Bracelet(0, 1, 1, 2, 3, 3, 3).collapsed()
+        Br(0, 1, 2, 3)
+        >> > Bracelet(0, 0, 1, 2, 0, 0).collapsed()
+        Br(1, 2, 0)
+        >> > Bracelet(0, 0, 0, 0).collapsed()
+        Br(0)
+        """
         # If all beads are identical then exactly one should be retained
         if len(set(self)) == 1:
             return type(self)(self[0])
