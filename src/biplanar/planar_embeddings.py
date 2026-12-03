@@ -3,6 +3,7 @@
 from __future__ import annotations
 from itertools import product
 import networkx as nx
+from tqdm import tqdm
 from networkx.exception import NetworkXException
 from networkx.algorithms.planarity import PlanarEmbedding
 
@@ -75,7 +76,7 @@ def add_edge_to_embedding[T](emb: PlanarEmbedding[T], u: T, v: T) -> list[Planar
     return results
 
 
-def all_planar_embeddings[T](g: nx.Graph[T]) -> list[PlanarEmbedding[T]]:
+def all_planar_embeddings[T](g: nx.Graph[T], *, progress: bool = False) -> list[PlanarEmbedding[T]]:
     """Return all planar embeddings of a graph.
 
     Does not raise an error if `g` is not planar, simply returns an empty list.
@@ -90,6 +91,8 @@ def all_planar_embeddings[T](g: nx.Graph[T]) -> list[PlanarEmbedding[T]]:
     ----------
     g : networkx graph
         A simple, undirected graph.
+    progress : bool, optional (default=False)
+        Whether to monitor the brute-force construction with a progress bar.
 
     Returns
     -------
@@ -128,7 +131,12 @@ def all_planar_embeddings[T](g: nx.Graph[T]) -> list[PlanarEmbedding[T]]:
     embeddings = [emb0]
 
     # Add edges to the embeddings one-by-one, prioritizing those between low-degree nodes
-    for u, v in sorted(g.edges, key=lambda e: g.degree[e[0]] * g.degree[e[1]]):
+    sorted_edges = sorted(g.edges, key=lambda e: g.degree[e[0]] * g.degree[e[1]])
+    edge_iter = tqdm(sorted_edges, ascii=True) if progress else sorted_edges
+    for u, v in edge_iter:
+        if isinstance(edge_iter, tqdm):
+            edge_iter.set_description(
+                f"adding edge ({u!r}, {v!r}) to {len(embeddings):,} partial embeddings"
+            )
         embeddings = [emb_new for emb in embeddings for emb_new in add_edge_to_embedding(emb, u, v)]
-
     return embeddings
