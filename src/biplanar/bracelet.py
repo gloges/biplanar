@@ -1,6 +1,6 @@
 """Combinatorial bracelets."""
 
-from collections.abc import Generator, Hashable, Iterable
+from collections.abc import Collection, Generator, Hashable, Iterable
 from itertools import product
 from typing import Self
 
@@ -180,3 +180,13 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __ne__(self, other: object) -> bool:
         return not self == other
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Remove beads
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def without_bead(self, bead: T, /) -> Self:
+        return type(self).from_iterable(b for b in self if b != bead)
+
+    def without_beads(self, beads: Collection[T], /) -> Self:
+        return type(self).from_iterable(b for b in self if b not in beads)
