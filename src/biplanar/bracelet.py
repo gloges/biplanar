@@ -1,6 +1,6 @@
 """Combinatorial bracelets."""
 
-from collections.abc import Generator, Hashable, Iterable
+from collections.abc import Collection, Generator, Hashable, Iterable
 from itertools import product
 from typing import Self
 
@@ -180,3 +180,129 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __ne__(self, other: object) -> bool:
         return not self == other
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Remove beads
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def without_bead(self, bead_to_remove: T, /) -> Self:
+        """Return the bracelet with all instances of a bead removed.
+
+        The relative order of all retained beads is preserved.
+
+        Parameters
+        ----------
+        bead_to_remove : T
+            A bead to remove from the bracelet.
+
+        Returns
+        -------
+        Self
+            The bracelet with `bead_to_remove` removed, if present.
+
+        See Also
+        --------
+        :meth:`Bracelet.without_beads`,
+        :meth:`Bracelet.restrict_beads`,
+        :meth:`Bracelet.collapsed
+
+        Examples
+        --------
+        >>> b = Bracelet(0, 1, 2, 0, 3, 1, 4)
+        >>> b.without_bead(0)
+        Br(1, 2, 3, 1, 4)
+        >>> b.without_bead(5)
+        Br(0, 1, 2, 0, 3, 1, 4)
+        """
+        return type(self).from_iterable(b for b in self if b != bead_to_remove)
+
+    def without_beads(self, beads_to_remove: Collection[T], /) -> Self:
+        """Return the bracelet with beads removed.
+
+        The relative order of all retained beads is preserved.
+
+        Parameters
+        ----------
+        beads_to_remove : Container[T]
+            Beads to remove from the bracelet.
+
+        Returns
+        -------
+        Self
+            The bracelet with beads from `beads_to_remove` removed, if present.
+
+        See Also
+        --------
+        :meth:`Bracelet.without_bead`,
+        :meth:`Bracelet.restrict_beads`,
+        :meth:`Bracelet.collapsed
+
+        Examples
+        --------
+        >>> Bracelet(0, 1, 1, 2, 0, 3, 4, 3, 0, 5).without_beads([1, 3])
+        Br(0, 2, 0, 4, 0, 5)
+        >>> Bracelet(5, 2, 3, 0, 4, 1).without_beads(Bracelet(0, 1, 1, 6))
+        Br(5, 2, 3, 4)
+        """
+        return type(self).from_iterable(b for b in self if b not in beads_to_remove)
+
+    def restrict_beads(self, beads_to_keep: Collection[T], /) -> Self:
+        """Return the bracelet restricted to a subset of the beads.
+
+        The relative order of all retained beads is preserved.
+
+        Parameters
+        ----------
+        beads_to_keep : Container[T]
+            Beads to *not* remove from the bracelet.
+
+        Returns
+        -------
+        Self
+            The bracelet with all beads not in `beads_to_keep` removed.
+
+        See Also
+        --------
+        :meth:`Bracelet.without_bead`,
+        :meth:`Bracelet.without_beads`,
+        :meth:`Bracelet.collapsed`
+
+        Examples
+        --------
+        >>> Bracelet(0, 1, 1, 2, 0, 3, 4, 3, 0, 5).restrict_beads([1, 3])
+        Br(1, 1, 3, 3)
+        >>> Bracelet(5, 2, 3, 0, 4, 1).restrict_beads(Bracelet(0, 1, 1, 6))
+        Br(0, 1)
+        """
+        return type(self).from_iterable(b for b in self if b in beads_to_keep)
+
+    def collapsed(self) -> Self:
+        """Return this bracelet with each maximal cyclic run of identical beads reduced to one bead.
+
+        Returns
+        -------
+        Self
+            The bracelet with consecutive repetitions removed.
+
+        See Also
+        --------
+        :meth:`Bracelet.without_bead`,
+        :meth:`Bracelet.without_beads,
+        :meth:`Bracelet.restrict_beads`
+
+        Examples
+        --------
+        >> > Bracelet(0, 1, 1, 2, 3, 3, 3).collapsed()
+        Br(0, 1, 2, 3)
+        >> > Bracelet(0, 0, 1, 2, 0, 0).collapsed()
+        Br(1, 2, 0)
+        >> > Bracelet(0, 0, 0, 0).collapsed()
+        Br(0)
+        """
+        # If all beads are identical then exactly one should be retained
+        if len(set(self)) == 1:
+            return type(self)(self[0])
+
+        # Otherwise iterate through the beads and only keep those which are distinct
+        # from their (cyclic) predecessor
+        return type(self).from_iterable(b for i, b in enumerate(self) if b != self[i-1])
