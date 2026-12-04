@@ -77,6 +77,8 @@ def _reduced_face_bracelet_config[T](
 
     Examples
     --------
+    >>> import networkx as nx
+
     The planar embedding of `K_4` has four 3-node faces:
 
     >>> _, emb = nx.check_planarity(nx.complete_graph(4))
