@@ -12,6 +12,13 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     Equivalently, a bracelet of size `n` is an orbit of `n`-tuples under the action of the dihedral
     group `Dihₙ` whose elements cyclically permute and/or reverse the elements of the tuples.
 
+    ### Tuple operations
+
+    Iteration, indexing and slicing fall back on the tuple which defines a bracelet,
+    so their results can differ even for equivalent bracelets. Similarly, tuple concatenation (`+`)
+    is inherited and depends on the defining tuple representative. Other inherited tuple
+    operations such as `len`, membership and `count` are invariant under bracelet equivalence.
+
     ### Partial order
 
     There is a natural partial order on bracelets where `br_1` is *less than or equal to*
