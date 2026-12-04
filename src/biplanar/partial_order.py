@@ -24,8 +24,8 @@ def restricted_face_bracelets[T](
     emb: PlanarEmbedding[T]
         A planar embedding.
     nodes_to_keep: Collection[T]
-        A collection of nodes to which to restrict the faces. May contain elements which are not
-        nodes in the embedding.
+        Nodes to which to restrict the face boundaries.
+        May contain elements which are not nodes in the embedding.
 
     Returns
     -------
@@ -55,6 +55,54 @@ def _reduced_face_bracelet_config[T](
     emb: PlanarEmbedding[T],
     nodes_to_keep: Collection[T]
 ) -> dict[Bracelet[T], int]:
+    """Return the reduced face configuration of an embedding.
+
+    The face boundary walks in the embeddings are restricted to `nodes_to_keep` using
+    :func:`restricted_face_bracelets`. Bracelets of size one or two are removed if they appear
+    as a contiguous sub-bracelet of another bracelet.
+
+    Parameters
+    ----------
+    emb: PlanarEmbedding[T]
+        A planar embedding.
+    nodes_to_keep: Collection[T]
+        Nodes to which to restrict the face boundaries.
+        May contain elements which are not nodes in the embedding.
+
+    Returns
+    -------
+    dict[Bracelet[T], int]
+        The reduced configuration, mapping each included bracelet to its multiplicity.
+
+    Examples
+    --------
+    The planar embedding of `K_4` has four 3-node faces:
+
+    >>> _, emb = nx.check_planarity(nx.complete_graph(4))
+    >>> print(list(emb.faces()))
+    [[0, 1, 3], [0, 3, 2], [0, 2, 1], [1, 2, 3]]
+
+    Restricting to nodes `{0, 1, 2}`, the four faces give bracelets `Br(0, 1, 2)`, `Br(0, 1)`,
+    `Br(0, 2)` and `Br(1, 2)`. Only the first is returned because the latter three each appear
+    as a contiguous sub-bracelet within it:
+
+    >>> _reduced_face_bracelet_config(emb, {0, 1, 2})
+    {Br(0, 2, 1): 1}
+
+    Restricting to nodes `{0, 1}`, the four faces give bracelets `Br(0, 1), `Br(0, 1)`, `Br(0)` and
+    `Br(1)`. Only one of the first two is returned because the other three each appear
+    as a contiguous sub-bracelet within it:
+
+    >>> _reduced_face_bracelet_config(emb, {0, 1})
+    {Br(0, 1): 1}
+
+    Restricting to the node `{0}`, the four faces give bracelets `Br(0)`, `Br(0)`, `Br(0)` and
+    `Br()`. Only one of the non-trivial bracelets is returned because the other three are
+    either trivial or appear as a contiguous sub-bracelet within it:
+
+    >>> _reduced_face_bracelet_config(emb, {0})
+    {Br(0): 1}
+    """
     # Collect separately the 1- and 2-node faces (for which at most one of each will be need)
     # On this initial scan through, 'faces' holds the (3+)-node faces and their multiplicity
     faces_1 = set[Bracelet[T]]()
