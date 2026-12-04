@@ -1,8 +1,26 @@
 """Unions of partially labeled graphs."""
 
 from __future__ import annotations
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 import networkx as nx
+
+
+def _get_next_available_ints[T](unavailable: Collection[T], /, k: int, start: int = 0) -> list[int]:
+    """Return the first `k` integers, starting from `start`, which are not in `unavailable`.
+
+    Examples
+    --------
+    >>> _get_next_available_ints({1, 3, 4, 'a', 'b'}, 5)
+    [0, 2, 5, 6, 7]
+    """
+    result = []
+    n = start
+    while len(result) < k:
+        while n in unavailable:
+            n += 1
+        result.append(n)
+        n += 1
+    return result
 
 
 def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> nx.Graph[T | int]:
@@ -78,15 +96,12 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
     # Map the unlabeled nodes to unique integers (increment starting at 0, checking for collisions)
     # Create copies so that the input graphs are left unaltered
     graphs_reindexed = []
-    index = 0
+    start = 0
     for g, g_unlabeled_nodes in zip(graphs, unlabeled):
-        mapping = {}
-        for n in g_unlabeled_nodes:
-            while index in labeled:
-                index += 1
-            mapping[n] = index
-            index += 1
-        graphs_reindexed.append(nx.relabel_nodes(g, mapping))
+        next_ints = _get_next_available_ints(labeled, len(g_unlabeled_nodes), start)
+        graphs_reindexed.append(nx.relabel_nodes(g, dict(zip(g_unlabeled_nodes, next_ints))))
+        start = max(next_ints) + 1
+
     return nx.compose_all(graphs_reindexed)
 
 
