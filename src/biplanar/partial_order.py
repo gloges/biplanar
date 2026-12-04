@@ -49,3 +49,34 @@ def restricted_face_bracelets[T](
         for face in emb.faces()  # type: ignore (TODO: PlanarEmbedding.faces is unknown?)
         if any(n in nodes_to_keep for n in face)
     ]
+
+
+def _reduced_face_bracelet_config[T](
+    emb: PlanarEmbedding[T],
+    nodes_to_keep: Collection[T]
+) -> dict[Bracelet[T], int]:
+    # Collect separately the 1- and 2-node faces (for which at most one of each will be need)
+    # On this initial scan through, 'faces' holds the (3+)-node faces and their multiplicity
+    faces_1 = set[Bracelet[T]]()
+    faces_2 = set[Bracelet[T]]()
+    faces = dict[Bracelet[T], int]()
+    for face in restricted_face_bracelets(emb, nodes_to_keep):
+        if len(face) == 1:
+            faces_1.add(face)
+        elif len(face) == 2:
+            faces_2.add(face)
+        elif len(face) >= 3:
+            faces[face] = faces.get(face, 0) + 1
+
+    # Add in 1- and 2-node faces if they are relevant (i.e. not a contiuous sub-bracelet of another)
+    faces.update({
+        face2: 1
+        for face2 in faces_2
+        if not any(face.contains_contiguous(face2) for face in faces)
+    })
+    faces.update({
+        face1: 1
+        for face1 in faces_1
+        if not any(face.contains_contiguous(face1) for face in faces)
+    })
+    return faces
