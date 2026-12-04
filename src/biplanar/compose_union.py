@@ -1,8 +1,26 @@
 """Unions of partially labeled graphs."""
 
 from __future__ import annotations
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 import networkx as nx
+
+
+def _get_next_available_ints[T](unavailable: Collection[T], /, k: int, start: int = 0) -> list[int]:
+    """Return the first `k` integers, starting from `start`, which are not in `unavailable`.
+
+    Examples
+    --------
+    >>> _get_next_available_ints({1, 3, 4, 'a', 'b'}, 5)
+    [0, 2, 5, 6, 7]
+    """
+    result = []
+    n = start
+    while len(result) < k:
+        while n in unavailable:
+            n += 1
+        result.append(n)
+        n += 1
+    return result
 
 
 def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> nx.Graph[T | int]:
