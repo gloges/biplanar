@@ -61,3 +61,11 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
             index += 1
         graphs_reindexed.append(nx.relabel_nodes(g, mapping))
     return nx.compose_all(graphs_reindexed)
+
+
+def compose_union[T](g: nx.Graph[T], h: nx.Graph[T], name: str = "label") -> nx.Graph[T | int]:
+    """Return the *composition-union* of two graphs.
+
+    See :func:`compose_union_all` for a description of this graph operation.
+    """
+    return compose_union_all([g, h], name)
