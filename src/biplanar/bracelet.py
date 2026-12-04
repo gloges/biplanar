@@ -146,6 +146,12 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
     def __le__(self, other: object) -> bool:
+        """Return whether this bracelet is a sub-bracelet of another.
+
+        See Also
+        --------
+        :meth:`Bracelet.contains_contiguous`: Sub-bracelet relation which requires contiguous beads.
+        """
         if not isinstance(other, Bracelet):
             raise TypeError(
                 f"'<=' not supported between instances of "
@@ -205,6 +211,47 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __ne__(self, other: object) -> bool:
         return not self == other
+
+    def contains_contiguous[U](self, other: Bracelet[U]) -> bool:
+        """Return whether this bracelet contains another as a *contiguous* cyclic subsequence.
+
+        This is a *stronger* notion than the sub-bracelet relation given by :meth:`Bracelet.__le__`:
+        `br_2.contains_contiguous(br_1)` implies `br_1 <= br_2` but not conversely.
+
+        See Also
+        --------
+        :meth:`Bracelet.__le__`: Sub-bracelet relation which does not require contiguous beads.
+
+        Examples
+        --------
+        >>> Bracelet(0, 1, 2).contains_contiguous(Bracelet(0, 2))
+        True
+        >>> Bracelet(0, 1, 2, 3).contains_contiguous(Bracelet(0, 2))
+        False
+        >>> Bracelet(0, 1, 2).contains_contiguous(Bracelet())
+        True
+        """
+        if not other:
+            return True
+        if len(self) < len(other):
+            return False
+        rep_progress = {rep: 0 for rep in other.representatives()}
+        for i, b in enumerate(2 * self):  # Use double-cover to correctly treat periodicity
+            for rep, index in rep_progress.items():
+                if rep[index] == b:
+                    rep_progress[rep] += 1
+                    if rep_progress[rep] == len(other):
+                        # This rep has collected all of its beads in the correct order
+                        return True
+                else:
+                    rep_progress[rep] = 0
+            # Remove reps for which there don't remain enough beads to succeed
+            rep_progress = {
+                rep: index
+                for rep, index in rep_progress.items()
+                if len(self) + index - i > 0
+            }
+        return False
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   n-fold cover
