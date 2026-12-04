@@ -45,6 +45,8 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     Br()
     """
 
+    _cached_hash: int
+
     def __new__(cls, *beads: T) -> Self:
         return super().__new__(cls, beads)
 
@@ -126,8 +128,11 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __hash__(self) -> int:
         """Return a hash consistent with bracelet equality."""
-        # Two bracelets are equal iff their sets of representatives are the same.
-        return hash(frozenset(self.representatives()))
+        try:
+            return self._cached_hash
+        except AttributeError:
+            self._cached_hash = hash(frozenset(self.representatives()))
+            return self._cached_hash
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   (In)equalities
