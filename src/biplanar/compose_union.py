@@ -1,0 +1,43 @@
+"""Unions of partially labeled graphs."""
+
+from __future__ import annotations
+from collections.abc import Iterable
+import networkx as nx
+
+
+def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> nx.Graph[T | int]:
+    graphs = list(graphs)
+    if not graphs:
+        raise ValueError("cannot apply compose_union_all to an empty iterable")
+
+    # Scan through the graphs checking labeled nodes and collecting unlabeled nodes to be reindexed
+    labeled = {}
+    unlabeled = []
+    for g in graphs:
+        unlabeled.append([])
+        for n, label in g.nodes(data=name):
+            if label is None:
+                # n is unlabeled
+                unlabeled[-1].append(n)
+            elif n not in labeled:
+                # n is labeled and has not been seen before
+                labeled[n] = label
+            elif labeled[n] != label:
+                raise ValueError(
+                    f"the node {n!r} has different {name} attribute "
+                    f"in at least two of the graphs: {labeled[n]} and {label}"
+                )
+
+    # Map the unlabeled nodes to unique integers (increment starting at 0, checking for collisions)
+    # Create copies so that the input graphs are left unaltered
+    graphs_reindexed = []
+    index = 0
+    for g, g_unlabeled_nodes in zip(graphs, unlabeled):
+        mapping = {}
+        for n in g_unlabeled_nodes:
+            while index in labeled:
+                index += 1
+            mapping[n] = index
+            index += 1
+        graphs_reindexed.append(nx.relabel_nodes(g, mapping))
+    return nx.compose_all(graphs_reindexed)
