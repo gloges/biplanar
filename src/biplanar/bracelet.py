@@ -146,6 +146,12 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
     def __le__(self, other: object) -> bool:
+        """Return whether this bracelet is a sub-bracelet of another.
+
+        See Also
+        --------
+        :meth:`Bracelet.contains_contiguous`: Sub-bracelet relation which requires contiguous beads.
+        """
         if not isinstance(other, Bracelet):
             raise TypeError(
                 f"'<=' not supported between instances of "
@@ -208,6 +214,9 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def contains_contiguous[U](self, other: Bracelet[U]) -> bool:
         """Return whether this bracelet contains another as a *contiguous* cyclic subsequence.
+
+        This is a *stronger* notion than the sub-bracelet relation given by :meth:`Bracelet.__le__`:
+        `br_2.contains_contiguous(br_1)` implies `br_1 <= br_2` but not conversely.
 
         See Also
         --------
