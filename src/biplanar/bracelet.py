@@ -207,6 +207,21 @@ class Bracelet[T: Hashable](tuple[T, ...]):
         return not self == other
 
     def contains_contiguous[U](self, other: Bracelet[U]) -> bool:
+        """Return whether this bracelet contains another as a *contiguous* cyclic subsequence.
+
+        See Also
+        --------
+        :meth:`Bracelet.__le__`: Sub-bracelet relation which does not require contiguous beads.
+
+        Examples
+        --------
+        >>> Bracelet(0, 1, 2).contains_contiguous(Bracelet(0, 2))
+        True
+        >>> Bracelet(0, 1, 2, 3).contains_contiguous(Bracelet(0, 2))
+        False
+        >>> Bracelet(0, 1, 2).contains_contiguous(Bracelet())
+        True
+        """
         if not other:
             return True
         if len(self) < len(other):
