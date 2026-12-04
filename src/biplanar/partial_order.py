@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 from collections.abc import Collection
-import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
 from .bracelet import Bracelet
 
@@ -36,6 +35,7 @@ def restricted_face_bracelets[T](
 
     Examples
     --------
+    >>> import networkx as nx
     >>> _, emb = nx.check_planarity(nx.complete_graph(4))
     >>> restricted_face_bracelets(emb, {0, 1, 2, 'a', 'b'})
     [Br(0, 1), Br(0, 2), Br(0, 2, 1), Br(1, 2)]
