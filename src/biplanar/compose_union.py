@@ -8,6 +8,18 @@ import networkx as nx
 def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> nx.Graph[T | int]:
     """Return the *composition-union* of all graphs.
 
+    A node is considered *labeled* if it has an attribute specified by `name` that is not `None`;
+    otherwise, it is considered *unlabeled*. A labeled node in one graph may be absent
+    or unlabeled in other graphs. When the same node ID is labeled in multiple graphs,
+    its attribute values must agree.
+
+    The *composition-union* is a hybrid operation which acts as composition on labeled nodes
+    (*i.e.* merges labeled nodes with the same node ID) and as disjoint union on unlabeled nodes.
+    Before composition, each graph is copied and its unlabeled nodes are relabeled
+    with fresh integer IDs, unique across the graphs and distinct from the labeled nodes.
+
+    None of the input graphs are modified.
+
     Parameters
     ----------
     graphs : Iterable
