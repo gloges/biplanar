@@ -19,6 +19,12 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     *if and only if* `br_1` can be obtained from `br_2` by removing beads.
     This gives rise to a poset with bottom element the empty bracelet.
 
+    ### n-fold covers
+
+    Multiplying a bracelet by an integer `n` on either the left or the right returns
+    its `n`-fold cover, obtained by traversing `n` times around the bracelet.
+    Multiplying by `n` and by `-n` results in the same cover since bracelets have no orientation.
+
     Examples
     --------
     >>> Bracelet(0, 1, 2) == Bracelet(2, 0, 1)
@@ -31,6 +37,12 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     False
     >>> Bracelet() <= Bracelet(0, 1) <= Bracelet(1, 3, 0, 2) <= Bracelet(0, 1, 1, 2, 0, 3)
     True
+    >>> 2 * Bracelet(0, 1, 2)
+    Br(0, 1, 2, 0, 1, 2)
+    >>> Bracelet(0, 1, 2) * -3
+    Br(0, 1, 2, 0, 1, 2, 0, 1, 2)
+    >>> 0 * Bracelet(0, 1, 2)
+    Br()
     """
 
     def __new__(cls, *beads: T) -> Self:
