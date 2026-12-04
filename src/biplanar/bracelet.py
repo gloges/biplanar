@@ -2,6 +2,7 @@
 
 from collections.abc import Collection, Generator, Hashable, Iterable
 from itertools import product
+from types import NotImplementedType
 from typing import Self
 
 
@@ -11,12 +12,25 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     Equivalently, a bracelet of size `n` is an orbit of `n`-tuples under the action of the dihedral
     group `Dihₙ` whose elements cyclically permute and/or reverse the elements of the tuples.
 
+    ### Tuple operations
+
+    Iteration, indexing and slicing fall back on the tuple which defines a bracelet,
+    so their results can differ even for equivalent bracelets. Similarly, tuple concatenation (`+`)
+    is inherited and depends on the defining tuple representative. Other inherited tuple
+    operations such as `len`, membership and `count` are invariant under bracelet equivalence.
+
     ### Partial order
 
     There is a natural partial order on bracelets where `br_1` is *less than or equal to*
     `br_2` when `br_1` appears as a cyclic subsequence of `br_2`. That is, `br_1 ≤ br_2`
     *if and only if* `br_1` can be obtained from `br_2` by removing beads.
     This gives rise to a poset with bottom element the empty bracelet.
+
+    ### n-fold covers
+
+    Multiplying a bracelet by an integer `n` on either the left or the right returns
+    its `n`-fold cover, obtained by traversing `n` times around the bracelet.
+    Multiplying by `n` and by `-n` results in the same cover since bracelets have no orientation.
 
     Examples
     --------
@@ -30,7 +44,15 @@ class Bracelet[T: Hashable](tuple[T, ...]):
     False
     >>> Bracelet() <= Bracelet(0, 1) <= Bracelet(1, 3, 0, 2) <= Bracelet(0, 1, 1, 2, 0, 3)
     True
+    >>> 2 * Bracelet(0, 1, 2)
+    Br(0, 1, 2, 0, 1, 2)
+    >>> Bracelet(0, 1, 2) * -3
+    Br(0, 1, 2, 0, 1, 2, 0, 1, 2)
+    >>> 0 * Bracelet(0, 1, 2)
+    Br()
     """
+
+    _cached_hash: int
 
     def __new__(cls, *beads: T) -> Self:
         return super().__new__(cls, beads)
@@ -113,8 +135,11 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __hash__(self) -> int:
         """Return a hash consistent with bracelet equality."""
-        # Two bracelets are equal iff their sets of representatives are the same.
-        return hash(frozenset(self.representatives()))
+        try:
+            return self._cached_hash
+        except AttributeError:
+            self._cached_hash = hash(frozenset(self.representatives()))
+            return self._cached_hash
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   (In)equalities
@@ -180,6 +205,20 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __ne__(self, other: object) -> bool:
         return not self == other
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   n-fold cover
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def __mul__(self, other: object) -> Self | NotImplementedType:
+        if not isinstance(other, int):
+            return NotImplemented
+        return type(self).from_iterable(abs(other) * tuple(self))
+
+    def __rmul__(self, other: object) -> Self | NotImplementedType:
+        if not isinstance(other, int):
+            return NotImplemented
+        return type(self).from_iterable(abs(other) * tuple(self))
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Remove beads
