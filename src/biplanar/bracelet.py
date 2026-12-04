@@ -2,6 +2,7 @@
 
 from collections.abc import Collection, Generator, Hashable, Iterable
 from itertools import product
+from types import NotImplementedType
 from typing import Self
 
 
@@ -180,6 +181,20 @@ class Bracelet[T: Hashable](tuple[T, ...]):
 
     def __ne__(self, other: object) -> bool:
         return not self == other
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   n-fold cover
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def __mul__(self, other: object) -> Self | NotImplementedType:
+        if not isinstance(other, int):
+            return NotImplemented
+        return type(self).from_iterable(abs(other) * tuple(self))
+
+    def __rmul__(self, other: object) -> Self | NotImplementedType:
+        if not isinstance(other, int):
+            return NotImplemented
+        return type(self).from_iterable(abs(other) * tuple(self))
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Remove beads
