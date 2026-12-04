@@ -6,6 +6,26 @@ import networkx as nx
 
 
 def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> nx.Graph[T | int]:
+    """Return the *composition-union* of all graphs.
+
+    Parameters
+    ----------
+    graphs : Iterable
+        A nonempty iterable of graphs to be combined.
+    name : str, optional (default="label")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    nx.Graph[T | int]
+        The *composition-union* of the graphs, as described above.
+
+    Raises
+    ------
+    ValueError
+        If the same node ID is labeled in multiple graphs with different attribute values,
+        or if `graphs` is empty.
+    """
     graphs = list(graphs)
     if not graphs:
         raise ValueError("cannot apply compose_union_all to an empty iterable")
