@@ -96,15 +96,12 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
     # Map the unlabeled nodes to unique integers (increment starting at 0, checking for collisions)
     # Create copies so that the input graphs are left unaltered
     graphs_reindexed = []
-    index = 0
+    start = 0
     for g, g_unlabeled_nodes in zip(graphs, unlabeled):
-        mapping = {}
-        for n in g_unlabeled_nodes:
-            while index in labeled:
-                index += 1
-            mapping[n] = index
-            index += 1
-        graphs_reindexed.append(nx.relabel_nodes(g, mapping))
+        next_ints = _get_next_available_ints(labeled, len(g_unlabeled_nodes), start)
+        graphs_reindexed.append(nx.relabel_nodes(g, dict(zip(g_unlabeled_nodes, next_ints))))
+        start = max(next_ints) + 1
+
     return nx.compose_all(graphs_reindexed)
 
 
