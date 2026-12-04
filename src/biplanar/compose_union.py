@@ -37,6 +37,21 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
     ValueError
         If the same node ID is labeled in multiple graphs with different attribute values,
         or if `graphs` is empty.
+
+    See Also
+    --------
+    :func:`compose_union`
+
+    Examples
+    --------
+    >>> graphs = [nx.cycle_graph(n) for n in range(3, 6)]
+    >>> for g in graphs:
+    ...     nx.set_node_attributes(g, {0: 'A', 1: 'B'}, "label")
+    >>> g_union = compose_union_all(graphs)
+    >>> print(g_union.nodes(data="label"))
+    [(0, 'A'), (1, 'B'), (2, None), (3, None), (4, None), (5, None), (6, None), (7, None)]
+    >>> sorted(g_union.edges)
+    [(0, 1), (0, 2), (0, 4), (0, 7), (1, 2), (1, 3), (1, 5), (3, 4), (5, 6), (6, 7)]
     """
     graphs = list(graphs)
     if not graphs:
