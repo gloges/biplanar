@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from collections.abc import Collection
+import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
 from .bracelet import Bracelet
 
