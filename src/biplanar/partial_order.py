@@ -176,7 +176,7 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
 
     The star graph with four labeled nodes `1, 2, 3, 4` all joined to an unlabeled node `0`
     has six unique embeddings, each with a single face boundary, corresponding to different ways
-    to arrange the leaves. These give raise to three distinct bracelet configurations.
+    to arrange the leaves. These give rise to three distinct bracelet configurations.
     The maximal *pl*-dual graphs constructed from these add a 4-cycle
     of unlabeled nodes, connected to the labeled nodes in the appropriate order:
 
