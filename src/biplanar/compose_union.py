@@ -100,7 +100,7 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
     for g, g_unlabeled_nodes in zip(graphs, unlabeled):
         next_ints = _get_next_available_ints(labeled, len(g_unlabeled_nodes), start)
         graphs_reindexed.append(nx.relabel_nodes(g, dict(zip(g_unlabeled_nodes, next_ints))))
-        start = max(next_ints) + 1
+        start = max([start - 1, *next_ints]) + 1
 
     return nx.compose_all(graphs_reindexed)
 
