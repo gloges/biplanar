@@ -84,22 +84,22 @@ def _reduced_face_bracelet_config[T](
     [[0, 1, 3], [0, 3, 2], [0, 2, 1], [1, 2, 3]]
 
     Restricting to nodes `{0, 1, 2}`, the four faces give bracelets `Br(0, 1, 2)`, `Br(0, 1)`,
-    `Br(0, 2)` and `Br(1, 2)`. Only the first is returned because the latter three each appear
-    as a contiguous sub-bracelet within it:
+    `Br(0, 2)` and `Br(1, 2)`. Only the first is returned because the latter three have ≤2 nodes
+    and each appear as a contiguous sub-bracelet within it:
 
     >>> _reduced_face_bracelet_config(emb, {0, 1, 2})
     {Br(0, 2, 1): 1}
 
     Restricting to nodes `{0, 1}`, the four faces give bracelets `Br(0, 1), `Br(0, 1)`, `Br(0)` and
-    `Br(1)`. Only one of the first two is returned because the other three each appear
-    as a contiguous sub-bracelet within it:
+    `Br(1)`. Only one of the first two is returned because the other three have ≤2 nodes
+    and each appear as a contiguous sub-bracelet within it:
 
     >>> _reduced_face_bracelet_config(emb, {0, 1})
     {Br(0, 1): 1}
 
     Restricting to the node `{0}`, the four faces give bracelets `Br(0)`, `Br(0)`, `Br(0)` and
     `Br()`. Only one of the non-trivial bracelets is returned because the other three are
-    either trivial or appear as a contiguous sub-bracelet within it:
+    either trivial or have ≤2 nodes and appear as a contiguous sub-bracelet within it:
 
     >>> _reduced_face_bracelet_config(emb, {0})
     {Br(0): 1}
