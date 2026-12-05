@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from collections.abc import Collection
+import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
 from .bracelet import Bracelet
 
@@ -35,7 +36,6 @@ def restricted_face_bracelets[T](
 
     Examples
     --------
-    >>> import networkx as nx
     >>> _, emb = nx.check_planarity(nx.complete_graph(4))
     >>> restricted_face_bracelets(emb, {0, 1, 2, 'a', 'b'})
     [Br(0, 1), Br(0, 2), Br(0, 2, 1), Br(1, 2)]
@@ -77,8 +77,6 @@ def _reduced_face_bracelet_config[T](
 
     Examples
     --------
-    >>> import networkx as nx
-
     The planar embedding of `K_4` has four 3-node faces:
 
     >>> _, emb = nx.check_planarity(nx.complete_graph(4))
@@ -131,3 +129,29 @@ def _reduced_face_bracelet_config[T](
         if not any(face.contains_contiguous(face1) for face in faces)
     })
     return faces
+
+
+def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T | int]]:
+    labeled_nodes = nx.get_node_attributes(g, name)
+    unique_face_combos = {
+        # https://github.com/microsoft/pyright/issues/11742
+        frozendict(_reduced_face_bracelet_config(emb, labeled_nodes))  # type: ignore
+        for emb in all_planar_embeddings(g)
+    }
+
+    def graph_from_faces(face_combo: frozendict[Bracelet[T], int]) -> nx.Graph[T | int]:
+        start = 0
+        graph = nx.Graph()
+        graph.add_nodes_from(labeled_nodes)
+        nx.set_node_attributes(graph, labeled_nodes, name)
+        for face, k in face_combo.items():
+            for _ in range(k):
+                unlabeled_nodes = _get_next_available_ints(labeled_nodes, len(face), start)
+                start = max(unlabeled_nodes) + 1
+                for i, (n, u) in enumerate(zip(face, unlabeled_nodes)):
+                    graph.add_edge(n, u)
+                    graph.add_edge(n, face[i-1])
+                    graph.add_edge(u, unlabeled_nodes[i-1])
+        return graph
+
+    return [graph_from_faces(face_combo) for face_combo in unique_face_combos]
