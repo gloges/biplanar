@@ -5,6 +5,8 @@ from collections.abc import Collection
 import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
 from .bracelet import Bracelet
+from .compose_union import _get_next_available_ints
+from .planar_embeddings import all_planar_embeddings
 
 
 def restricted_face_bracelets[T](
