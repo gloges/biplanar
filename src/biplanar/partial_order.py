@@ -132,6 +132,32 @@ def _reduced_face_bracelet_config[T](
 
 
 def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T | int]]:
+    """Return all maximal *pl*-dual graphs.
+
+    The graphs are constructed in two steps:
+
+    1) **Build distinct bracelet configurations.** For each planar embedding of `g`,
+    convert its face boundary walks to bracelets restricted to the labeled nodes, then reduce
+    the configuration by omitting 1- and 2-node bracelets that are contiguous sub-bracelets
+    of longer ones. Keep only distinct configurations across embeddings.
+    2) **Construct a graph from each configuration.** Retain the labeled nodes and their labels.
+    For each bracelet, add a cycle of new unlabeled nodes, one per bracelet entry.
+    Add edges between consecutive labeled nodes in each bracelet and connect each new unlabeled node
+    to its corresponding labeled node.
+
+    Parameters
+    ----------
+    g : nx.Graph[T]
+        A partially-labeled graph.
+    name : str, optional (default="label")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    list[nx.Graph[T | int]]
+        The maximal *pl*-dual graphs of `g` with respect to the `name` attribute.
+        if `g` is nonplanar, returns an empty list since it has no *pl*-dual graphs.
+    """
     labeled_nodes = nx.get_node_attributes(g, name)
     unique_face_combos = {
         # https://github.com/microsoft/pyright/issues/11742
