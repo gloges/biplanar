@@ -157,6 +157,51 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
     list[nx.Graph[T | int]]
         The maximal *pl*-dual graphs of `g` with respect to the `name` attribute.
         if `g` is nonplanar, returns an empty list since it has no *pl*-dual graphs.
+
+    Examples
+    --------
+    A path graph with three labeled nodes `0, 1, 2` has a unique embedding with a single face
+    boundary, `Br(0, 1, 2, 1)`. The maximal *pl*-dual graph constructed from this adds a 4-cycle
+    of unlabeled nodes, connected to the labeled nodes `0`, `1`, `2` and `1`:
+
+    >>> g = nx.path_graph(3)
+    >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "label")
+    >>> for g_dual in maximal_pl_duals(g):
+    ...     print(nx.get_node_attributes(g_dual, "label"))
+    ...     print(sorted(g_dual.edges))
+    {0: 'A', 1: 'B', 2: 'C'}
+    [(0, 1), (0, 3), (1, 2), (1, 4), (1, 6), (2, 5), (3, 4), (3, 6), (4, 5), (6, 5)]
+
+    The star graph with four labeled nodes `1, 2, 3, 4` all joined to an unlabeled node `0`
+    has six unique embeddings, each with a single face boundary, corresponding to different ways
+    to arrange the leaves. These give raise to three distinct bracelet configurations.
+    The maximal *pl*-dual graphs constructed from these add a 4-cycle
+    of unlabeled nodes, connected to the labeled nodes in the appropriate order:
+
+    >>> g = nx.star_graph(4)
+    >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "label")
+    >>> for g_dual in maximal_pl_duals(g):
+    ...     print(nx.get_node_attributes(g_dual, "label"))
+    ...     print(sorted(g_dual.edges))
+    {1: 'A', 2: 'B', 3: 'C', 4: 'D'}
+    [(0, 5), (0, 7), (1, 0), (1, 2), (1, 3), (2, 4), (2, 7), (3, 4), (3, 5), (4, 6), (5, 6), (7, 6)]
+    {1: 'A', 2: 'B', 3: 'C', 4: 'D'}
+    [(0, 5), (0, 7), (1, 0), (1, 2), (1, 4), (2, 3), (2, 7), (3, 4), (3, 6), (4, 5), (5, 6), (7, 6)]
+    {1: 'A', 2: 'B', 3: 'C', 4: 'D'}
+    [(0, 5), (0, 7), (1, 0), (1, 3), (1, 4), (2, 3), (2, 4), (2, 6), (3, 5), (4, 7), (5, 6), (7, 6)]
+
+    The triangle graph with labeled nodes `0, 1, 2` has two face boundaries, both yielding
+    the bracelet `Br(0, 1, 2)`. Since this bracelet occurs twice in the configuration, the maximal
+    *pl*-dual graph has two 3-cycles of unlabeled nodes, each joined to the labeled triangle
+    by corresponding edges:
+
+    >>> g = nx.cycle_graph(3)
+    >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "label")
+    >>> for g_dual in maximal_pl_duals(g):
+    ...     print(nx.get_node_attributes(g_dual, "label"))
+    ...     print(g_dual)
+    {0: 'A', 1: 'B', 2: 'C'}
+    Graph with 9 nodes and 15 edges
     """
     labeled_nodes = nx.get_node_attributes(g, name)
     unique_face_combos = {
