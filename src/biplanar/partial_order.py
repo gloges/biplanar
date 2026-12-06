@@ -5,7 +5,7 @@ from collections.abc import Collection
 import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
 from .bracelet import Bracelet
-from .compose_union import _get_next_available_ints
+from .compose_union import compose_union, _get_next_available_ints
 from .planar_embeddings import all_planar_embeddings
 
 
@@ -228,3 +228,22 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
         return graph
 
     return [graph_from_faces(face_combo) for face_combo in unique_face_combos]
+
+
+def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
+    """Return whether the graphs' *composition-union* is planar.
+
+    Parameters
+    ----------
+    g, h : nx.Graph
+        Two partially labeled graphs.
+    name : str, optional (default="label")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    bool
+        `True` if the :func:`compose_union` of `g` and `h` with respect to `name` is planar;
+        otherwise, `False`.
+    """
+    return nx.is_planar(compose_union(g, h, name))
