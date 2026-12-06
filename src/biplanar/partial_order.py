@@ -13,7 +13,7 @@ def restricted_face_bracelets[T](
     emb: PlanarEmbedding[T],
     nodes_to_keep: Collection[T]
 ) -> list[Bracelet[T]]:
-    """Return the list of restricted faces in an embedding.
+    """Return the face-boundary bracelets restricted to the specified nodes.
 
     Each face's boundary walk in the planar embedding `emb` is turned into a :class:`Bracelet`
     for which cyclic rotations and reflections are treated as equivalent. Occurrences of nodes
@@ -60,7 +60,7 @@ def _reduced_face_bracelet_config[T](
 ) -> dict[Bracelet[T], int]:
     """Return the reduced face configuration of an embedding.
 
-    The face boundary walks in the embeddings are restricted to `nodes_to_keep` using
+    The face boundary walks in the embedding are restricted to `nodes_to_keep` using
     :func:`restricted_face_bracelets`. Bracelets of size one or two are removed if they appear
     as a contiguous sub-bracelet of another bracelet.
 
@@ -92,7 +92,7 @@ def _reduced_face_bracelet_config[T](
     >>> _reduced_face_bracelet_config(emb, {0, 1, 2})
     {Br(0, 2, 1): 1}
 
-    Restricting to nodes `{0, 1}`, the four faces give bracelets `Br(0, 1), `Br(0, 1)`, `Br(0)` and
+    Restricting to nodes `{0, 1}`, the four faces give bracelets `Br(0, 1)`, `Br(0, 1)`, `Br(0)` and
     `Br(1)`. Only one of the first two is returned because the other three have ≤2 nodes
     and each appear as a contiguous sub-bracelet within it:
 
@@ -158,7 +158,7 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
     -------
     list[nx.Graph[T | int]]
         The maximal *pl*-dual graphs of `g` with respect to the `name` attribute.
-        if `g` is nonplanar, returns an empty list since it has no *pl*-dual graphs.
+        If `g` is nonplanar, returns an empty list since it has no *pl*-dual graphs.
 
     Examples
     --------
