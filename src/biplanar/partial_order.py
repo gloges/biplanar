@@ -223,8 +223,10 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
                 start = max(unlabeled_nodes) + 1
                 for i, (n, u) in enumerate(zip(face, unlabeled_nodes)):
                     graph.add_edge(n, u)
-                    graph.add_edge(n, face[i-1])
-                    graph.add_edge(u, unlabeled_nodes[i-1])
+                    if n != face[i-1]:
+                        graph.add_edge(n, face[i-1])
+                    if u != unlabeled_nodes[i-1]:
+                        graph.add_edge(u, unlabeled_nodes[i-1])
         return graph
 
     return [graph_from_faces(face_combo) for face_combo in unique_face_combos]
@@ -252,8 +254,10 @@ def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
 def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     """Return whether `g ≾ h`.
 
-    Here, `g ≾ h` means that every partially labeled graph that is *pl*-dual to `h` is also
-    *pl*-dual to `g`. It suffices to check that `g` is *pl*-dual to every maximal *pl*-dual of `h`.
+    Here, `g ≾ h` means (i) if two labeled nodes are in the same connected component of `g`
+    then they are in the same connected component of `h` and (ii) every partially labeled graph
+    that is *pl*-dual to `h` is also *pl*-dual to `g`.
+    It suffices to only check the *maximal* *pl*-duals of `h`.
 
     Parameters
     ----------
@@ -267,10 +271,6 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     bool
         `True` if the composition-union of `g` with every maximal *pl*-dual of `h` is planar;
         otherwise `False`.
-
-    Notes
-    -----
-    Since a nonplanar graph has no *pl*-duals, `g ≾ h` holds for *all* `g` when `h` is nonplanar.
 
     Examples
     --------
@@ -287,6 +287,17 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     >>> pl_poset_le(g, h), pl_poset_le(h, g)
     (False, False)
     """
+    if nx.get_node_attributes(g, name) != nx.get_node_attributes(h, name):
+        raise ValueError(
+            "labeled nodes are not the same: "
+            f"{nx.get_node_attributes(g, name)} vs. {nx.get_node_attributes(h, name)}"
+        )
+    labeled = set(nx.get_node_attributes(g, name).keys())
+
+    for g_cc in nx.connected_components(g):
+        if not any(g_cc & labeled <= h_cc & labeled for h_cc in nx.connected_components(h)):
+            return False
+
     return all(are_pl_dual(g, h_dual, name) for h_dual in maximal_pl_duals(h, name))
 
 
