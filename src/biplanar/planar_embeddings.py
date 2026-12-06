@@ -123,7 +123,11 @@ def all_planar_embeddings[T](g: nx.Graph[T], *, progress: bool = False) -> list[
     if nx.node_connectivity(g) >= 3:
         # 'g' has a unique planar embedding, up to reflection
         _, emb = nx.check_planarity(g)
-        return [PlanarEmbedding(emb), PlanarEmbedding(emb.to_directed().reverse())]
+        emb = PlanarEmbedding(emb)
+        emb_reflect = emb.copy()
+        nx.set_edge_attributes(emb_reflect, nx.get_edge_attributes(emb, "cw"), "ccw")
+        nx.set_edge_attributes(emb_reflect, nx.get_edge_attributes(emb, "ccw"), "cw")
+        return [emb, emb_reflect]
 
     # Seed with an embedding which has the nodes of 'g' but no edges
     emb0: PlanarEmbedding[T] = PlanarEmbedding()
