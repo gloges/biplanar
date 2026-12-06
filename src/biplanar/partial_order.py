@@ -254,8 +254,10 @@ def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
 def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     """Return whether `g ≾ h`.
 
-    Here, `g ≾ h` means that every partially labeled graph that is *pl*-dual to `h` is also
-    *pl*-dual to `g`. It suffices to check that `g` is *pl*-dual to every maximal *pl*-dual of `h`.
+    Here, `g ≾ h` means (i) if two labeled nodes are in the same connected component of `g`
+    then they are in the same connected component of `h` and (ii) every partially labeled graph
+    that is *pl*-dual to `h` is also *pl*-dual to `g`.
+    It suffices to only check the *maximal* *pl*-duals of `h`.
 
     Parameters
     ----------
@@ -269,10 +271,6 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     bool
         `True` if the composition-union of `g` with every maximal *pl*-dual of `h` is planar;
         otherwise `False`.
-
-    Notes
-    -----
-    Since a nonplanar graph has no *pl*-duals, `g ≾ h` holds for *all* `g` when `h` is nonplanar.
 
     Examples
     --------
