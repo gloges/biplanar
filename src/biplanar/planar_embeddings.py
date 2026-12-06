@@ -105,7 +105,7 @@ def all_planar_embeddings[T](g: nx.Graph[T], *, progress: bool = False) -> list[
     >>> for emb in all_planar_embeddings(nx.complete_graph(4)):
     ...     print(list(emb.faces()))
     [[0, 1, 3], [0, 3, 2], [0, 2, 1], [1, 2, 3]]
-    [[0, 3, 1], [0, 1, 2], [0, 2, 3], [1, 3, 2]]
+    [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]]
     >>> for emb in all_planar_embeddings(nx.star_graph(4)):
     ...     print(list(emb.faces()))
     [[0, 1, 0, 3, 0, 4, 0, 2]]
@@ -116,6 +116,16 @@ def all_planar_embeddings[T](g: nx.Graph[T], *, progress: bool = False) -> list[
     [[0, 1, 0, 2, 0, 3, 0, 4]]
     >>> all_planar_embeddings(nx.complete_bipartite_graph(3, 3))
     []
+
+    Another example with a unique embedding, up to reflection:
+
+    >>> g = nx.Graph(
+    ...     [(0, 1), (0, 5), (0, 4), (1, 2), (1, 3), (1, 5), (2, 3), (2, 4), (3, 5), (4, 5)]
+    ... )
+    >>> for emb in all_planar_embeddings(g):
+    ...     print(list(emb.faces()))
+    [[0, 1, 5], [0, 5, 4], [0, 4, 2, 1], [1, 2, 3], [1, 3, 5], [5, 3, 2, 4]]
+    [[0, 1, 2, 4], [0, 4, 5], [0, 5, 1], [1, 5, 3], [1, 3, 2], [5, 4, 2, 3]]
     """
     if not nx.is_planar(g):
         return []
