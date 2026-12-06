@@ -247,3 +247,44 @@ def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
         otherwise, `False`.
     """
     return nx.is_planar(compose_union(g, h, name))
+
+
+def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
+    """Return whether `g ≾ h`.
+
+    Here, `g ≾ h` means that every partially labeled graph that is *pl*-dual to `h` is also
+    *pl*-dual to `g`. It suffices to check that `g` is *pl*-dual to every maximal *pl*-dual of `h`.
+
+    Parameters
+    ----------
+    g, h : nx.Graph
+        Two partially labeled graphs.
+    name : str, optional (default="label")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    bool
+        `True` if the composition-union of `g` with every maximal *pl*-dual of `h` is planar;
+        otherwise `False`.
+
+    Notes
+    -----
+    Since a nonplanar graph has no *pl*-duals, `g ≾ h` holds for *all* `g` when `h` is nonplanar.
+
+    Examples
+    --------
+    >>> g = nx.cycle_graph([1, 2, 3])
+    >>> h = nx.star_graph(3)
+    >>> nx.set_node_attributes(g, dict(enumerate("ABC", start=1)), "label")
+    >>> nx.set_node_attributes(h, dict(enumerate("ABC", start=1)), "label")
+    >>> pl_poset_le(g, h), pl_poset_le(h, g)
+    (True, False)
+    >>> g = nx.cycle_graph([1, 2, 3, 4])
+    >>> h = nx.star_graph(4)
+    >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "label")
+    >>> nx.set_node_attributes(h, dict(enumerate("ABCD", start=1)), "label")
+    >>> pl_poset_le(g, h), pl_poset_le(h, g)
+    (False, False)
+    """
+    return all(are_pl_dual(g, h_dual, name) for h_dual in maximal_pl_duals(h, name))
