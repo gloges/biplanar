@@ -223,8 +223,10 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
                 start = max(unlabeled_nodes) + 1
                 for i, (n, u) in enumerate(zip(face, unlabeled_nodes)):
                     graph.add_edge(n, u)
-                    graph.add_edge(n, face[i-1])
-                    graph.add_edge(u, unlabeled_nodes[i-1])
+                    if n != face[i-1]:
+                        graph.add_edge(n, face[i-1])
+                    if u != unlabeled_nodes[i-1]:
+                        graph.add_edge(u, unlabeled_nodes[i-1])
         return graph
 
     return [graph_from_faces(face_combo) for face_combo in unique_face_combos]
