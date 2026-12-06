@@ -288,3 +288,21 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     (False, False)
     """
     return all(are_pl_dual(g, h_dual, name) for h_dual in maximal_pl_duals(h, name))
+
+
+def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
+    """Return whether `g ≈ h`.
+
+    Parameters
+    ----------
+    g, h : nx.Graph
+        Two partially labeled graphs.
+    name : str, optional (default="label")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    bool
+        `True` if both `g ≾ h` and `h ≾ g`; otherwise `False`.
+    """
+    return pl_poset_le(g, h, name) and pl_poset_le(h, g, name)  # pylint: disable=W1114
