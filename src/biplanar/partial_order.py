@@ -287,6 +287,17 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     >>> pl_poset_le(g, h), pl_poset_le(h, g)
     (False, False)
     """
+    if nx.get_node_attributes(g, name) != nx.get_node_attributes(h, name):
+        raise ValueError(
+            "labeled nodes are not the same: "
+            f"{nx.get_node_attributes(g, name)} vs. {nx.get_node_attributes(h, name)}"
+        )
+    labeled = set(nx.get_node_attributes(g, name).keys())
+
+    for g_cc in nx.connected_components(g):
+        if not any(g_cc & labeled <= h_cc & labeled for h_cc in nx.connected_components(h)):
+            return False
+
     return all(are_pl_dual(g, h_dual, name) for h_dual in maximal_pl_duals(h, name))
 
 
