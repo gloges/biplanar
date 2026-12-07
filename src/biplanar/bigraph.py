@@ -25,8 +25,8 @@ class BiGraph():
 
         - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
         The two graphs need not have the same numbers of nodes.
-        - For both graphs the labeled nodes are before any unlabeled nodes.
-        - The two graphs have the same labeled nodes and matching labels.
+        - For both graphs the labeled nodes (node attribute "group") are before any unlabeled nodes.
+        - The two graphs have the same labeled nodes and matching group labels.
         """
         for i, g in enumerate(self._graph):
             if g.nodes != set(range(g.number_of_nodes())):
@@ -34,7 +34,7 @@ class BiGraph():
                     f"the nodes of graph {i} ({g.nodes})" + " are not {0, 1, ..., n-1}"
                 )
 
-        labeled = [nx.get_node_attributes(g, "label") for g in self._graph]
+        labeled = [nx.get_node_attributes(g, "group") for g in self._graph]
         for i, labeled_i in enumerate(labeled):
             if labeled_i.keys() != set(range(len(labeled_i))):
                 raise ValueError(
