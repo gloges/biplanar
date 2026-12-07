@@ -23,7 +23,7 @@ def _get_next_available_ints[T](unavailable: Collection[T], /, k: int, start: in
     return result
 
 
-def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> nx.Graph[T | int]:
+def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "group") -> nx.Graph[T | int]:
     """Return the *composition-union* of all graphs.
 
     A node is considered *labeled* if it has an attribute specified by `name` that is not `None`;
@@ -42,7 +42,7 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
     ----------
     graphs : Iterable
         A nonempty iterable of graphs to be combined.
-    name : str, optional (default="label")
+    name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
     Returns
@@ -64,9 +64,9 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
     --------
     >>> graphs = [nx.cycle_graph(n) for n in range(3, 6)]
     >>> for g in graphs:
-    ...     nx.set_node_attributes(g, {0: 'A', 1: 'B'}, "label")
+    ...     nx.set_node_attributes(g, {0: 'A', 1: 'B'}, "group")
     >>> g_union = compose_union_all(graphs)
-    >>> print(g_union.nodes(data="label"))
+    >>> print(g_union.nodes(data="group"))
     [(0, 'A'), (1, 'B'), (2, None), (3, None), (4, None), (5, None), (6, None), (7, None)]
     >>> sorted(g_union.edges)
     [(0, 1), (0, 2), (0, 4), (0, 7), (1, 2), (1, 3), (1, 5), (3, 4), (5, 6), (6, 7)]
@@ -105,7 +105,7 @@ def compose_union_all[T](graphs: Iterable[nx.Graph[T]], name: str = "label") -> 
     return nx.compose_all(graphs_reindexed)
 
 
-def compose_union[T](g: nx.Graph[T], h: nx.Graph[T], name: str = "label") -> nx.Graph[T | int]:
+def compose_union[T](g: nx.Graph[T], h: nx.Graph[T], name: str = "group") -> nx.Graph[T | int]:
     """Return the *composition-union* of two graphs.
 
     See :func:`compose_union_all` for a description of this graph operation.

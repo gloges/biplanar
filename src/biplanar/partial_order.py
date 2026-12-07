@@ -133,7 +133,7 @@ def _reduced_face_bracelet_config[T](
     return faces
 
 
-def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T | int]]:
+def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T | int]]:
     """Return all maximal *pl*-dual graphs.
 
     The graphs are constructed in two steps:
@@ -151,7 +151,7 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
     ----------
     g : nx.Graph[T]
         A partially-labeled graph.
-    name : str, optional (default="label")
+    name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
     Returns
@@ -167,9 +167,9 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
     of unlabeled nodes, connected to the labeled nodes `0`, `1`, `2` and `1`:
 
     >>> g = nx.path_graph(3)
-    >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "label")
+    >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "group")
     >>> for g_dual in maximal_pl_duals(g):
-    ...     print(nx.get_node_attributes(g_dual, "label"))
+    ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(sorted(g_dual.edges))
     {0: 'A', 1: 'B', 2: 'C'}
     [(0, 1), (0, 3), (1, 2), (1, 4), (1, 6), (2, 5), (3, 4), (3, 6), (4, 5), (6, 5)]
@@ -181,9 +181,9 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
     of unlabeled nodes, connected to the labeled nodes in the appropriate order:
 
     >>> g = nx.star_graph(4)
-    >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "label")
+    >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "group")
     >>> for g_dual in maximal_pl_duals(g):
-    ...     print(nx.get_node_attributes(g_dual, "label"))
+    ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(sorted(g_dual.edges))
     {1: 'A', 2: 'B', 3: 'C', 4: 'D'}
     [(0, 5), (0, 7), (1, 0), (1, 2), (1, 3), (2, 4), (2, 7), (3, 4), (3, 5), (4, 6), (5, 6), (7, 6)]
@@ -198,9 +198,9 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
     by corresponding edges:
 
     >>> g = nx.cycle_graph(3)
-    >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "label")
+    >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "group")
     >>> for g_dual in maximal_pl_duals(g):
-    ...     print(nx.get_node_attributes(g_dual, "label"))
+    ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(g_dual)
     {0: 'A', 1: 'B', 2: 'C'}
     Graph with 9 nodes and 15 edges
@@ -232,14 +232,14 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "label") -> list[nx.Graph[T 
     return [graph_from_faces(face_combo) for face_combo in unique_face_combos]
 
 
-def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
+def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     """Return whether the graphs' *composition-union* is planar.
 
     Parameters
     ----------
     g, h : nx.Graph
         Two partially labeled graphs.
-    name : str, optional (default="label")
+    name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
     Returns
@@ -251,7 +251,7 @@ def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     return nx.is_planar(compose_union(g, h, name))
 
 
-def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
+def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     """Return whether `g ≾ h`.
 
     Here, `g ≾ h` means (i) if two labeled nodes are in the same connected component of `g`
@@ -263,7 +263,7 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     ----------
     g, h : nx.Graph
         Two partially labeled graphs.
-    name : str, optional (default="label")
+    name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
     Returns
@@ -276,14 +276,14 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     --------
     >>> g = nx.cycle_graph([1, 2, 3])
     >>> h = nx.star_graph(3)
-    >>> nx.set_node_attributes(g, dict(enumerate("ABC", start=1)), "label")
-    >>> nx.set_node_attributes(h, dict(enumerate("ABC", start=1)), "label")
+    >>> nx.set_node_attributes(g, dict(enumerate("ABC", start=1)), "group")
+    >>> nx.set_node_attributes(h, dict(enumerate("ABC", start=1)), "group")
     >>> pl_poset_le(g, h), pl_poset_le(h, g)
     (True, False)
     >>> g = nx.cycle_graph([1, 2, 3, 4])
     >>> h = nx.star_graph(4)
-    >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "label")
-    >>> nx.set_node_attributes(h, dict(enumerate("ABCD", start=1)), "label")
+    >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "group")
+    >>> nx.set_node_attributes(h, dict(enumerate("ABCD", start=1)), "group")
     >>> pl_poset_le(g, h), pl_poset_le(h, g)
     (False, False)
     """
@@ -301,14 +301,14 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
     return all(are_pl_dual(g, h_dual, name) for h_dual in maximal_pl_duals(h, name))
 
 
-def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "label") -> bool:
+def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     """Return whether `g ≈ h`.
 
     Parameters
     ----------
     g, h : nx.Graph
         Two partially labeled graphs.
-    name : str, optional (default="label")
+    name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
     Returns
