@@ -355,7 +355,19 @@ def prune(g: nx.Graph, name: str = "group") -> None:
         if not any(name in g.nodes[n] for n in cc) and nx.is_planar(nx.subgraph(g, cc)):
             g.remove_nodes_from(cc)
 
-    # (Iterativly) remove degree-1 and smooth degree-2 unlabeled nodes
+    # Removing a cut node n from the graph, it splits into two or more connected components.
+    # For each of these connected components if it contains only unlabeled nodes
+    # and together with the cut node is planar then its nodes may be removed
+    for n in list(g.nodes):
+        if n not in g.nodes:
+            continue
+        g_less = g.copy()
+        g_less.remove_node(n)
+        for cc in nx.connected_components(g_less):
+            if all(name not in g.nodes[n] for n in cc) and nx.is_planar(nx.subgraph(g, cc | {n})):
+                g.remove_nodes_from(cc)
+
+    # (Iteratively) remove degree-1 and smooth degree-2 unlabeled nodes
     queue = {n for n in g if name not in g.nodes[n]}
     while queue:
         n = queue.pop()
