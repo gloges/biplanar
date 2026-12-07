@@ -1,6 +1,7 @@
 """Bi-graphs."""
 
 from __future__ import annotations
+from typing import Any
 import networkx as nx
 
 
@@ -45,3 +46,17 @@ class BiGraph():
             raise ValueError(
                 f"the labeled nodes of the two graphs are different:\n{labeled[0]} vs. {labeled[1]}"
             )
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Group labels
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    @property
+    def group_labels(self) -> frozendict[int, Any]:
+        """The node `"group"` labels common to both graphs.
+
+        The bi-graph must be valid in order for the group labels to be unambiguous.
+        """
+        self.check_structure()
+        # Known bug: https://github.com/microsoft/pyright/issues/11742
+        return frozendict(nx.get_node_attributes(self._graph[0], "group"))  # type: ignore
