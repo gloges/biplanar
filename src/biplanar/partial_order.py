@@ -150,7 +150,7 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
     Parameters
     ----------
     g : nx.Graph[T]
-        A partially-labeled graph.
+        A partially labeled graph.
     name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
@@ -317,3 +317,86 @@ def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
         `True` if both `g ≾ h` and `h ≾ g`; otherwise `False`.
     """
     return pl_poset_le(g, h, name) and pl_poset_le(h, g, name)  # pylint: disable=W1114
+
+
+def prune(g: nx.Graph, name: str = "group") -> None:
+    """Prune `g` in-place while preserving its set of maximal *pl*-dual graphs.
+
+    Removes planar connected components consisting entirely of unlabeled nodes,
+    removes degree-1 unlabeled nodes, and smooths degree-2 unlabeled nodes
+    (replacing each such node with a direct edge between its two neighbors).
+
+    After calling this function on `g` the unlabeled nodes of `g` necessarily all have degree ≥3.
+
+    Parameters
+    ----------
+    g : nx.Graph[T]
+        A partially labeled graph.
+    name : str, optional (default="group")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    See Also
+    --------
+    :func:`maximal_pl_duals`
+
+    Examples
+    --------
+    Unlabeled degree-2 nodes are smoothed and unlabeled degree-1 nodes are removed:
+
+    >>> g = nx.cycle_graph(9)
+    >>> g.add_edges_from([(1, 9), (2, 10), (10, 11), (11, 12)])
+    >>> nx.set_node_attributes(g, {0: 'A', 1: 'B', 3: 'C', 7: 'D'}, "group")
+    >>> prune(g)
+    >>> print(g.nodes(data=True))
+    [(0, {'group': 'A'}), (1, {'group': 'B'}), (3, {'group': 'C'}), (7, {'group': 'D'})]
+    >>> print(g.edges)
+    [(0, 1), (0, 7), (1, 3), (3, 7)]
+
+    Only unlabeled connected components which are *planar* are removed:
+
+    >>> g = nx.disjoint_union(nx.complete_graph(5), nx.complete_graph(4))
+    >>> prune(g)
+    >>> print(g)
+    Graph with 5 nodes and 10 edges
+
+    In the following example both the unlabeled `K4` attached to the labeled cut node `0`
+    and the unlabeled `C4` attached to the unlabeled cut node `1` can be removed, and then
+    the unlabeled node `1` smoothed:
+
+    >>> g = nx.disjoint_union_all([nx.path_graph(3), nx.complete_graph(4), nx.cycle_graph(4)])
+    >>> g.add_edges_from([(0, 3), (0, 4), (0, 5), (1, 7), (1, 8), (1, 9), (1, 10)])
+    >>> nx.set_node_attributes(g, {0: 'A', 2: 'B'}, "group")
+    >>> prune(g)
+    >>> print(g.nodes, g.edges)
+    [0, 2] [(0, 2)]
+    """
+    # Remove connected components which are entirely unlabeled and planar
+    for cc in list(nx.connected_components(g)):
+        if not any(name in g.nodes[n] for n in cc) and nx.is_planar(nx.subgraph(g, cc)):
+            g.remove_nodes_from(cc)
+
+    # Removing a cut node n from the graph, it splits into two or more connected components.
+    # For each of these connected components if it contains only unlabeled nodes
+    # and together with the cut node is planar then its nodes may be removed
+    for n in list(g.nodes):
+        if n not in g.nodes:
+            continue
+        g_less = g.copy()
+        g_less.remove_node(n)
+        for cc in nx.connected_components(g_less):
+            if all(name not in g.nodes[n] for n in cc) and nx.is_planar(nx.subgraph(g, cc | {n})):
+                g.remove_nodes_from(cc)
+
+    # (Iteratively) remove degree-1 and smooth degree-2 unlabeled nodes
+    queue = {n for n in g if name not in g.nodes[n]}
+    while queue:
+        n = queue.pop()
+        if g.degree[n] == 1:
+            nbr = list(g.neighbors(n))[0]
+            if name not in g.nodes[nbr]:
+                queue.add(nbr)
+            g.remove_node(n)
+        elif g.degree[n] == 2:
+            nbr1, nbr2 = g.neighbors(n)
+            g.add_edge(nbr1, nbr2)
+            g.remove_node(n)
