@@ -150,7 +150,7 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
     Parameters
     ----------
     g : nx.Graph[T]
-        A partially-labeled graph.
+        A partially labeled graph.
     name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
@@ -320,6 +320,36 @@ def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
 
 
 def prune(g: nx.Graph, name: str = "group") -> None:
+    """Prune `g` in-place while preserving its set of maximal *pl*-dual graphs.
+
+    Removes planar connected components consisting entirely of unlabeled nodes,
+    removes degree-1 unlabeled nodes, and smooths degree-2 unlabeled nodes
+    (replacing each such node with a direct edge between its two neighbors).
+
+    After calling this function on `g` the unlabeled nodes of `g` necessarily all have degree ≥3.
+
+    Parameters
+    ----------
+    g : nx.Graph[T]
+        A partially labeled graph.
+    name : str, optional (default="group")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    See Also
+    --------
+    :func:`maximal_pl_duals`
+
+    Examples
+    --------
+    >>> g = nx.disjoint_union(nx.cycle_graph(9), nx.complete_graph(4))
+    >>> g.add_edges_from([(1, 13), (2, 14), (3, 15), (15, 16)])
+    >>> nx.set_node_attributes(g, {0: 'A', 1: 'B', 3: 'C', 7: 'D'}, "group")
+    >>> prune(g)
+    >>> print(g.nodes(data=True))
+    [(0, {'group': 'A'}), (1, {'group': 'B'}), (3, {'group': 'C'}), (7, {'group': 'D'})]
+    >>> print(g.edges)
+    [(0, 1), (0, 7), (1, 3), (3, 7)]
+    """
     # Remove connected components which are entirely unlabeled and planar
     for cc in list(nx.connected_components(g)):
         if not any(name in g.nodes[n] for n in cc) and nx.is_planar(nx.subgraph(g, cc)):
