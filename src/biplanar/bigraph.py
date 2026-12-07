@@ -17,17 +17,21 @@ class BiGraph():
 
     @property
     def graphs(self) -> tuple[nx.Graph[int], nx.Graph[int]]:
-        """The (unordered) pair of partially labeled graphs."""
+        """The pair of partially labeled graphs.
+
+        The returned graphs are mutable;
+        changes affect this bi-graph and may invalidate its structure.
+        """
         return self._graph
 
     def check_structure(self) -> None:
-        """Runs without exceptions if this bi-graph is valid.
+        """Validate the structure of this bi-graph.
 
-        Checks that the following properties are fulfilled:
+        Raises `ValueError` if any of the following conditions is not met:
 
         - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
         The two graphs need not have the same numbers of nodes.
-        - For both graphs the labeled nodes (node attribute "group") are before any unlabeled nodes.
+        - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
         - The two graphs have the same labeled nodes and matching group labels.
         """
         for i, g in enumerate(self._graph):
