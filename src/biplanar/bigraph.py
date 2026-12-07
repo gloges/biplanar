@@ -1,0 +1,47 @@
+"""Bi-graphs."""
+
+from __future__ import annotations
+import networkx as nx
+
+
+class BiGraph():
+    """A **bi-graph** is an unordered pair of partially labeled graphs with identical labeled nodes.
+    """
+
+    _graph: tuple[nx.Graph[int], nx.Graph[int]]
+
+    def __init__(self, incoming_graph_data_0, incoming_graph_data_1) -> None:
+        self._graph = (nx.Graph(incoming_graph_data_0), nx.Graph(incoming_graph_data_1))
+
+    @property
+    def graphs(self) -> tuple[nx.Graph[int], nx.Graph[int]]:
+        """The (unordered) pair of partially labeled graphs."""
+        return self._graph
+
+    def check_structure(self) -> None:
+        """Runs without exceptions if this bi-graph is valid.
+
+        Checks that the following properties are fulfilled:
+
+        - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
+        The two graphs need not have the same numbers of nodes.
+        - For both graphs the labeled nodes are before any unlabeled nodes.
+        - The two graphs have the same labeled nodes and matching labels.
+        """
+        for i, g in enumerate(self._graph):
+            if g.nodes != set(range(g.number_of_nodes())):
+                raise ValueError(
+                    f"the nodes of graph {i} ({g.nodes})" + " are not {0, 1, ..., n-1}"
+                )
+
+        labeled = [nx.get_node_attributes(g, "label") for g in self._graph]
+        for i, labeled_i in enumerate(labeled):
+            if labeled_i.keys() != set(range(len(labeled_i))):
+                raise ValueError(
+                    f"the labeled nodes of graph {i} ({labeled_i.keys()})"
+                    " are not {0, 1, ..., k-1}"
+                )
+        if labeled[0] != labeled[1]:
+            raise ValueError(
+                f"the labeled nodes of the two graphs are different:\n{labeled[0]} vs. {labeled[1]}"
+            )
