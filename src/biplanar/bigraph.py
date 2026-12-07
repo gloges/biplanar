@@ -1,6 +1,8 @@
 """Bi-graphs."""
 
 from __future__ import annotations
+from collections.abc import Collection, Mapping
+from typing import Any
 import networkx as nx
 
 
@@ -15,17 +17,21 @@ class BiGraph():
 
     @property
     def graphs(self) -> tuple[nx.Graph[int], nx.Graph[int]]:
-        """The (unordered) pair of partially labeled graphs."""
+        """The pair of partially labeled graphs.
+
+        The returned graphs are mutable;
+        changes affect this bi-graph and may invalidate its structure.
+        """
         return self._graph
 
     def check_structure(self) -> None:
-        """Runs without exceptions if this bi-graph is valid.
+        """Validate the structure of this bi-graph.
 
-        Checks that the following properties are fulfilled:
+        Raises `ValueError` if any of the following conditions is not met:
 
         - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
         The two graphs need not have the same numbers of nodes.
-        - For both graphs the labeled nodes (node attribute "group") are before any unlabeled nodes.
+        - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
         - The two graphs have the same labeled nodes and matching group labels.
         """
         for i, g in enumerate(self._graph):
@@ -45,3 +51,52 @@ class BiGraph():
             raise ValueError(
                 f"the labeled nodes of the two graphs are different:\n{labeled[0]} vs. {labeled[1]}"
             )
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Group labels
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    @property
+    def group_labels(self) -> frozendict[int, Any]:
+        """The node `"group"` labels common to both graphs.
+
+        The bi-graph must be valid in order for the group labels to be unambiguous.
+        """
+        self.check_structure()
+        # Known bug: https://github.com/microsoft/pyright/issues/11742
+        return frozendict(nx.get_node_attributes(self._graph[0], "group"))  # type: ignore
+
+    def set_group_labels(self, values: Mapping[int, Any]) -> None:
+        """Set node `"group"` attributes in both graphs.
+
+        Parameters
+        ----------
+        values: Mapping[int, Any]
+            Mapping from node to group labels.
+
+        Notes
+        -----
+        This method may result in the bi-graph having invalid structure.
+        For example, if a group label is set for an unlabeled node that appears in only one
+        of the two graphs or by setting group labels in such a way that the labeled nodes
+        are not `{0, 1, ..., k-1}`.
+        """
+        for g in self._graph:
+            nx.set_node_attributes(g, values, "group")
+
+    def remove_group_labels(self, nbunch: Collection[int] | None = None) -> None:
+        """Remove node `"group"` attributes from nodes in the two graphs.
+
+        Parameters
+        ----------
+        nbunch: Collection[int] or None, optional (default=None)
+            Remove the `"group"` attribute only from the nodes in this collection.
+            If `None`, remove from *all* nodes.
+
+        Notes
+        -----
+        This method may result in the bi-graph having invalid structure. For example,
+        by removing group labels in such a way that the labeled nodes are not `{0, 1, ..., k-1}`.
+        """
+        for g in self._graph:
+            nx.remove_node_attributes(g, "group", nbunch=nbunch)
