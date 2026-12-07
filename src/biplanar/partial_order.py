@@ -341,14 +341,34 @@ def prune(g: nx.Graph, name: str = "group") -> None:
 
     Examples
     --------
-    >>> g = nx.disjoint_union(nx.cycle_graph(9), nx.complete_graph(4))
-    >>> g.add_edges_from([(1, 13), (2, 14), (3, 15), (15, 16)])
+    Unlabeled degree-2 nodes are smoothed and unlabeled degree-1 nodes are removed:
+
+    >>> g = nx.cycle_graph(9)
+    >>> g.add_edges_from([(1, 9), (2, 10), (10, 11), (11, 12)])
     >>> nx.set_node_attributes(g, {0: 'A', 1: 'B', 3: 'C', 7: 'D'}, "group")
     >>> prune(g)
     >>> print(g.nodes(data=True))
     [(0, {'group': 'A'}), (1, {'group': 'B'}), (3, {'group': 'C'}), (7, {'group': 'D'})]
     >>> print(g.edges)
     [(0, 1), (0, 7), (1, 3), (3, 7)]
+
+    Only unlabeled connected components which are *planar* are removed:
+
+    >>> g = nx.disjoint_union(nx.complete_graph(5), nx.complete_graph(4))
+    >>> prune(g)
+    >>> print(g)
+    Graph with 5 nodes and 10 edges
+
+    In the following example both the unlabeled `K4` attached to the labeled cut node `0`
+    and the unlabeled `C4` attached to the unlabeled cut node `1` can be removed, and then
+    the unlabeled node `1` smoothed:
+
+    >>> g = nx.disjoint_union_all([nx.path_graph(3), nx.complete_graph(4), nx.cycle_graph(4)])
+    >>> g.add_edges_from([(0, 3), (0, 4), (0, 5), (1, 7), (1, 8), (1, 9), (1, 10)])
+    >>> nx.set_node_attributes(g, {0: 'A', 2: 'B'}, "group")
+    >>> prune(g)
+    >>> print(g.nodes, g.edges)
+    [0, 2] [(0, 2)]
     """
     # Remove connected components which are entirely unlabeled and planar
     for cc in list(nx.connected_components(g)):
