@@ -1,6 +1,7 @@
 """Bi-graphs."""
 
 from __future__ import annotations
+from collections.abc import Collection, Mapping
 from typing import Any
 import networkx as nx
 
@@ -60,3 +61,38 @@ class BiGraph():
         self.check_structure()
         # Known bug: https://github.com/microsoft/pyright/issues/11742
         return frozendict(nx.get_node_attributes(self._graph[0], "group"))  # type: ignore
+
+    def set_group_labels(self, values: Mapping[int, Any]) -> None:
+        """Set node `"group"` attributes in both graphs.
+
+        Parameters
+        ----------
+        values: Mapping[int, Any]
+            Mapping from node to group labels.
+
+        Notes
+        -----
+        This method may result in the bi-graph having invalid structure.
+        For example, if a group label is set for an unlabeled node that appears in only one
+        of the two graphs or by setting group labels in such a way that the labeled nodes
+        are not `{0, 1, ..., k-1}`.
+        """
+        for g in self._graph:
+            nx.set_node_attributes(g, values, "group")
+
+    def remove_group_labels(self, nbunch: Collection[int] | None = None) -> None:
+        """Remove node `"group"` attributes from nodes in the two graphs.
+
+        Parameters
+        ----------
+        nbunch: Collection[int] or None, optional (default=None)
+            Remove the `"group"` attribute only from the nodes in this collection.
+            If `None`, remove from *all* nodes.
+
+        Notes
+        -----
+        This method may result in the bi-graph having invalid structure. For example,
+        by removing group labels in such a way that the labeled nodes are not `{0, 1, ..., k-1}`.
+        """
+        for g in self._graph:
+            nx.remove_node_attributes(g, "group", nbunch=nbunch)
