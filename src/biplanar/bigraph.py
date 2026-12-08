@@ -161,3 +161,20 @@ class BiGraph():
             g.add_nodes_from(
                 [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
             )
+
+    def add_edge(self, u: int, v: int) -> list[Self]:
+        if u == v:
+            raise ValueError(f"u = v = {u!r} are not distinct")
+        if not {u, v} <= self.group_labels.keys():
+            raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
+
+        if any(g.has_edge(u, v) for g in self._graph):
+            return [self.copy()]
+
+        results = []
+        for i in [0, 1]:
+            g_aug = self.copy()
+            g_aug.graphs[i].add_edge(u, v)
+            if nx.is_planar(g_aug.graphs[i]):
+                results.append(g_aug)
+        return results
