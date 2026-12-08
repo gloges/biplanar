@@ -16,6 +16,48 @@ class BiGraph():
     def __init__(self, incoming_graph_data_0, incoming_graph_data_1) -> None:
         self._graph = (nx.Graph(incoming_graph_data_0), nx.Graph(incoming_graph_data_1))
 
+    @classmethod
+    def from_tsv_bytes(cls, data: bytes, /) -> Self:
+        """Parse a bi-graph from its TSV byte representation.
+
+        The input data must follow the format produced by :meth:`BiGraph.to_tsv_bytes`.
+        A trailing newline is optional.
+
+        Parameters
+        ----------
+        data : bytes
+            A bi-graph encoding.
+
+        Returns
+        -------
+        Self
+            The bi-graph corresponding to the encoding.
+
+        Raises
+        ------
+        ValueError
+            If `data` is not formatted correctly or if the decoded bi-graph has invalid structure.
+
+        See Also
+        --------
+        :meth:`BiGraph.to_tsv_bytes`
+
+        Examples
+        --------
+        >>> bg = BiGraph.from_tsv_bytes(b'AAB\\tDhc\\tEhCG')
+        >>> bg.group_labels
+        ('A', 'A', 'B')
+        >>> for g in bg.graphs:
+        ...     print(g.edges)
+        [(0, 1), (0, 4), (1, 2), (2, 3), (3, 4)]
+        [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]
+        """
+        group_bytes, g0_bytes, g1_bytes = data.split(b'\t')
+        g = cls(nx.from_graph6_bytes(g0_bytes), nx.from_graph6_bytes(g1_bytes))
+        g.set_group_labels(dict(enumerate(group_bytes.decode("ascii"))))
+        g.check_structure()
+        return g
+
     @property
     def graphs(self) -> tuple[nx.Graph[int], nx.Graph[int]]:
         """The pair of partially labeled graphs.
@@ -36,6 +78,8 @@ class BiGraph():
 
         - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
         The two graphs need not have the same numbers of nodes.
+        - In each graph, if a node has a `"group"` attribute its value
+        is a single printable ASCII character.
         - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
         - The two graphs have the same labeled nodes and matching group labels.
         - Each graph is planar.
@@ -48,6 +92,17 @@ class BiGraph():
 
         labeled = [nx.get_node_attributes(g, "group") for g in self._graph]
         for i, labeled_i in enumerate(labeled):
+            for n, gr in labeled_i.items():
+                if (
+                    not isinstance(gr, str)
+                    or len(gr) != 1
+                    or not gr.isascii()
+                    or not gr.isprintable()
+                ):
+                    raise ValueError(
+                        f"the group value {gr!r} of node {n!r} in graph {i} "
+                        "is not a single printable ASCII character"
+                    )
             if labeled_i.keys() != set(range(len(labeled_i))):
                 raise ValueError(
                     f"the labeled nodes of graph {i} ({labeled_i.keys()})"
@@ -62,19 +117,54 @@ class BiGraph():
             if not nx.is_planar(g):
                 raise ValueError(f"graph {i} is not planar")
 
+    def to_tsv_bytes(self) -> bytes:
+        """Return an encoding of the bi-graph.
+
+        The encoding contains three fields, separated by tabs and ending with a newline:
+        the group labels concatenated in node order, followed by the headerless graph6
+        encodings of the two graphs in sorted order.
+
+        Returns
+        -------
+        bytes
+            The encoding.
+
+        See Also
+        --------
+        :meth:`BiGraph.from_tsv_bytes`
+
+        Examples
+        --------
+        >>> g = BiGraph(nx.cycle_graph(5), nx.path_graph(6))
+        >>> g.set_group_labels({0: 'A', 1: 'A', 2: 'B'})
+        >>> g.to_tsv_bytes()
+        b'AAB\\tDhc\\tEhCG\\n'
+
+        The graph pair is unordered, so the graph6 fields are sorted
+        and may not match the order of :meth:`BiGraph.graphs`:
+
+        >>> g = BiGraph(nx.path_graph(6), nx.cycle_graph(5))
+        >>> g.set_group_labels({0: 'A', 1: 'A', 2: 'B'})
+        >>> g.to_tsv_bytes()
+        b'AAB\\tDhc\\tEhCG\\n'
+        """
+        group_bytes = b"".join(gr.encode("ascii") for gr in self.group_labels)
+        graph_bytes = sorted([nx.to_graph6_bytes(g, header=False) for g in self._graph])
+        return group_bytes + b'\t' + graph_bytes[0].replace(b'\n', b'\t') + graph_bytes[1]
+
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Group labels
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
     @property
-    def group_labels(self) -> frozendict[int, Any]:
+    def group_labels(self) -> tuple[str]:
         """The node `"group"` labels common to both graphs.
 
         The bi-graph must be valid in order for the group labels to be unambiguous.
         """
         self.check_structure()
-        # Known bug: https://github.com/microsoft/pyright/issues/11742
-        return frozendict(nx.get_node_attributes(self._graph[0], "group"))  # type: ignore
+        groups = nx.get_node_attributes(self._graph[0], "group")  # keys are 0,1,...,k-1
+        return tuple(groups[k] for k in range(len(groups)))
 
     def set_group_labels(self, values: Mapping[int, Any]) -> None:
         """Set node `"group"` attributes in both graphs.
@@ -142,18 +232,17 @@ class BiGraph():
         >>> bg = BiGraph(nx.cycle_graph(5), nx.cycle_graph(3))
         >>> bg.set_group_labels({0: 'A', 1: 'B'})
         >>> print(bg.group_labels)
-        frozendict({0: 'A', 1: 'B'})
+        ('A', 'B')
         >>> bg.add_labeled_nodes("ABC")
         >>> print(bg.group_labels)
-        frozendict({0: 'A', 1: 'B', 2: 'A', 3: 'B', 4: 'C'})
+        ('A', 'B', 'A', 'B', 'C')
         >>> print(bg.graphs[0].edges)
         [(0, 1), (0, 7), (1, 5), (5, 6), (6, 7)]
         >>> print(bg.graphs[1].edges)
         [(0, 1), (0, 5), (1, 5)]
         """
         groups = list(groups)
-        labeled_nodes = self.group_labels.keys()
-        first_new_labeled = max(labeled_nodes) + 1 if labeled_nodes else 0
+        first_new_labeled = len(self.group_labels)
 
         # Reindex unlabeled nodes (in place) and add in new labeled nodes
         for g in self._graph:
@@ -216,7 +305,7 @@ class BiGraph():
         """
         if u == v:
             raise ValueError(f"u = v = {u!r} are not distinct")
-        if not {u, v} <= self.group_labels.keys():
+        if not {u, v} <= set(range(len(self.group_labels))):
             raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
 
         if any(g.has_edge(u, v) for g in self._graph):
