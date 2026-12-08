@@ -121,6 +121,36 @@ class BiGraph():
             prune(g)
 
     def add_labeled_nodes(self, groups: Iterable[Any]) -> None:
+        """Add one labeled node to each graph for each value in `groups`.
+
+        The new nodes are labeled consecutively after the existing labeled nodes.
+        Existing unlabeled nodes in both graphs are shifted to higher indices to make room;
+        their incident edges are preserved.
+
+        Parameters
+        ----------
+        groups: iterable
+            Group labels for the new labeled nodes.
+
+        Raises
+        ------
+        ValueError
+            If this bi-graph does not have valid structure.
+
+        Examples
+        --------
+        >>> bg = BiGraph(nx.cycle_graph(5), nx.cycle_graph(3))
+        >>> bg.set_group_labels({0: 'A', 1: 'B'})
+        >>> print(bg.group_labels)
+        frozendict({0: 'A', 1: 'B'})
+        >>> bg.add_labeled_nodes("ABC")
+        >>> print(bg.group_labels)
+        frozendict({0: 'A', 1: 'B', 2: 'A', 3: 'B', 4: 'C'})
+        >>> print(bg.graphs[0].edges)
+        [(0, 1), (0, 7), (1, 5), (5, 6), (6, 7)]
+        >>> print(bg.graphs[1].edges)
+        [(0, 1), (0, 5), (1, 5)]
+        """
         groups = list(groups)
         labeled_nodes = self.group_labels.keys()
         first_new_labeled = max(labeled_nodes) + 1 if labeled_nodes else 0
