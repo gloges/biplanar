@@ -1,13 +1,14 @@
 """Bi-graphs."""
 
 from __future__ import annotations
-from collections.abc import Collection, Mapping
-from typing import Any
+from collections.abc import Collection, Iterable, Mapping
+from typing import Any, Self
 import networkx as nx
+from .partial_order import prune
 
 
 class BiGraph():
-    """A **bi-graph** is an unordered pair of partially labeled graphs with identical labeled nodes.
+    """An unordered pair of partially labeled planar graphs with identical labeled nodes.
     """
 
     _graph: tuple[nx.Graph[int], nx.Graph[int]]
@@ -24,6 +25,10 @@ class BiGraph():
         """
         return self._graph
 
+    def copy(self) -> Self:
+        """Return a copy of this bi-graph."""
+        return type(self)(self._graph[0].copy(), self._graph[1].copy())
+
     def check_structure(self) -> None:
         """Validate the structure of this bi-graph.
 
@@ -33,9 +38,10 @@ class BiGraph():
         The two graphs need not have the same numbers of nodes.
         - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
         - The two graphs have the same labeled nodes and matching group labels.
+        - Each graph is planar.
         """
         for i, g in enumerate(self._graph):
-            if g.nodes != set(range(g.number_of_nodes())):
+            if set(g.nodes) != set(range(g.number_of_nodes())):
                 raise ValueError(
                     f"the nodes of graph {i} ({g.nodes})" + " are not {0, 1, ..., n-1}"
                 )
@@ -51,6 +57,10 @@ class BiGraph():
             raise ValueError(
                 f"the labeled nodes of the two graphs are different:\n{labeled[0]} vs. {labeled[1]}"
             )
+
+        for i, g in enumerate(self._graph):
+            if not nx.is_planar(g):
+                raise ValueError(f"graph {i} is not planar")
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Group labels
@@ -100,3 +110,122 @@ class BiGraph():
         """
         for g in self._graph:
             nx.remove_node_attributes(g, "group", nbunch=nbunch)
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Graph operations
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def prune(self) -> None:
+        """Prune both partially labeled graphs using :func:`prune`."""
+        for g in self._graph:
+            prune(g)
+
+    def add_labeled_nodes(self, groups: Iterable[Any]) -> None:
+        """Add one labeled node to each graph for each value in `groups`.
+
+        The new nodes are labeled consecutively after the existing labeled nodes.
+        Existing unlabeled nodes in both graphs are shifted to higher indices to make room;
+        their incident edges are preserved.
+
+        Parameters
+        ----------
+        groups: iterable
+            Group labels for the new labeled nodes.
+
+        Raises
+        ------
+        ValueError
+            If this bi-graph does not have valid structure.
+
+        Examples
+        --------
+        >>> bg = BiGraph(nx.cycle_graph(5), nx.cycle_graph(3))
+        >>> bg.set_group_labels({0: 'A', 1: 'B'})
+        >>> print(bg.group_labels)
+        frozendict({0: 'A', 1: 'B'})
+        >>> bg.add_labeled_nodes("ABC")
+        >>> print(bg.group_labels)
+        frozendict({0: 'A', 1: 'B', 2: 'A', 3: 'B', 4: 'C'})
+        >>> print(bg.graphs[0].edges)
+        [(0, 1), (0, 7), (1, 5), (5, 6), (6, 7)]
+        >>> print(bg.graphs[1].edges)
+        [(0, 1), (0, 5), (1, 5)]
+        """
+        groups = list(groups)
+        labeled_nodes = self.group_labels.keys()
+        first_new_labeled = max(labeled_nodes) + 1 if labeled_nodes else 0
+
+        # Reindex unlabeled nodes (in place) and add in new labeled nodes
+        for g in self._graph:
+            nx.relabel_nodes(g, {n: n + len(groups) for n in g if n >= first_new_labeled}, False)
+            g.add_nodes_from(
+                [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
+            )
+
+    def add_edge(self, u: int, v: int) -> list[Self]:
+        """Return copies of this bi-graph with an edge added between `u` and `v`.
+
+        If the edge is already present in either graph, return a single unchanged copy of this
+        bi-graph. Otherwise, try adding the `u—v` edge to each graph separately and return
+        only those copies for which the modified graph remains planar.
+        The original bi-graph is not modified.
+
+        Parameters
+        ----------
+        u, v : int
+            Two labeled nodes in the bi-graph.
+
+        Returns
+        -------
+        list[Self]
+            A single unchanged copy if the `u—v` edge is already present in this bi-graph.
+            Otherwise, up to two copies, one for each graph in which adding the edge preserves
+            planarity.
+
+        Raises
+        ------
+        ValueError
+            If the bi-graph does not have valid structure,
+            if `u == v` or if `u` and `v` are not labeled nodes.
+
+        Examples
+        --------
+        >>> g = BiGraph(nx.path_graph(4), nx.star_graph(3))
+        >>> g.set_group_labels(dict(enumerate("AABB")))
+
+        If the bi-graph already contains the edge then only a copy is returned:
+
+        >>> for g_w_edge in g.add_edge(2, 3):
+        ...     print(g_w_edge.graphs[0].edges, '   ', g_w_edge.graphs[1].edges)
+        [(0, 1), (1, 2), (2, 3)]     [(0, 1), (0, 2), (0, 3)]
+
+        If the edge is not present, adds it to each of the graphs:
+
+        >>> for g_w_edge in g.add_edge(1, 3):
+        ...     print(g_w_edge.graphs[0].edges, '   ', g_w_edge.graphs[1].edges)
+        [(0, 1), (1, 2), (1, 3), (2, 3)]     [(0, 1), (0, 2), (0, 3)]
+        [(0, 1), (1, 2), (2, 3)]     [(0, 1), (0, 2), (0, 3), (1, 3)]
+
+        Bi-graphs with the edge added are returned only if they are planar:
+
+        >>> g = BiGraph(nx.complete_graph(5), nx.path_graph(5))
+        >>> g.graphs[0].remove_edge(0, 4)
+        >>> g.set_group_labels(dict(enumerate("AABBC")))
+        >>> len(g.add_edge(0, 4))
+        1
+        """
+        if u == v:
+            raise ValueError(f"u = v = {u!r} are not distinct")
+        if not {u, v} <= self.group_labels.keys():
+            raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
+
+        if any(g.has_edge(u, v) for g in self._graph):
+            return [self.copy()]
+
+        results = []
+        for i in [0, 1]:
+            g_aug = self.copy()
+            g_aug.graphs[i].add_edge(u, v)
+            if nx.is_planar(g_aug.graphs[i]):
+                results.append(g_aug)
+        return results
