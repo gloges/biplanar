@@ -4,6 +4,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from typing import Any, Self
 import networkx as nx
+from .partial_order import prune
 
 
 class BiGraph():
@@ -109,3 +110,12 @@ class BiGraph():
         """
         for g in self._graph:
             nx.remove_node_attributes(g, "group", nbunch=nbunch)
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Graph operations
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def prune(self) -> None:
+        """Prune both partially labeled graphs using :func:`prune`."""
+        for g in self._graph:
+            prune(g)
