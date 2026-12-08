@@ -192,14 +192,27 @@ class BiGraph():
         --------
         >>> g = BiGraph(nx.path_graph(4), nx.star_graph(3))
         >>> g.set_group_labels(dict(enumerate("AABB")))
+
+        If the bi-graph already contains the edge then only a copy is returned:
+
+        >>> for g_w_edge in g.add_edge(2, 3):
+        ...     print(g_w_edge.graphs[0].edges, '   ', g_w_edge.graphs[1].edges)
+        [(0, 1), (1, 2), (2, 3)]     [(0, 1), (0, 2), (0, 3)]
+
+        If the edge is not present, adds it to each of the graphs:
+
         >>> for g_w_edge in g.add_edge(1, 3):
         ...     print(g_w_edge.graphs[0].edges, '   ', g_w_edge.graphs[1].edges)
         [(0, 1), (1, 2), (1, 3), (2, 3)]     [(0, 1), (0, 2), (0, 3)]
         [(0, 1), (1, 2), (2, 3)]     [(0, 1), (0, 2), (0, 3), (1, 3)]
 
-        >>> for g_w_edge in g.add_edge(2, 3):
-        ...     print(g_w_edge.graphs[0].edges, '   ', g_w_edge.graphs[1].edges)
-        [(0, 1), (1, 2), (2, 3)]     [(0, 1), (0, 2), (0, 3)]
+        Bi-graphs with the edge added are returned only if they are planar:
+
+        >>> g = BiGraph(nx.complete_graph(5), nx.path_graph(5))
+        >>> g.graphs[0].remove_edge(0, 4)
+        >>> g.set_group_labels(dict(enumerate("AABBC")))
+        >>> len(g.add_edge(0, 4))
+        1
         """
         if u == v:
             raise ValueError(f"u = v = {u!r} are not distinct")
