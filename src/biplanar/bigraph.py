@@ -7,7 +7,7 @@ import networkx as nx
 
 
 class BiGraph():
-    """A **bi-graph** is an unordered pair of partially labeled graphs with identical labeled nodes.
+    """An unordered pair of partially labeled planar graphs with identical labeled nodes.
     """
 
     _graph: tuple[nx.Graph[int], nx.Graph[int]]
@@ -37,9 +37,10 @@ class BiGraph():
         The two graphs need not have the same numbers of nodes.
         - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
         - The two graphs have the same labeled nodes and matching group labels.
+        - Each graph is planar.
         """
         for i, g in enumerate(self._graph):
-            if g.nodes != set(range(g.number_of_nodes())):
+            if set(g.nodes) != set(range(g.number_of_nodes())):
                 raise ValueError(
                     f"the nodes of graph {i} ({g.nodes})" + " are not {0, 1, ..., n-1}"
                 )
@@ -55,6 +56,10 @@ class BiGraph():
             raise ValueError(
                 f"the labeled nodes of the two graphs are different:\n{labeled[0]} vs. {labeled[1]}"
             )
+
+        for i, g in enumerate(self._graph):
+            if not nx.is_planar(g):
+                raise ValueError(f"graph {i} is not planar")
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Group labels
