@@ -75,6 +75,37 @@ class BiGraph():
             if not nx.is_planar(g):
                 raise ValueError(f"graph {i} is not planar")
 
+    def to_tsv_bytes(self) -> bytes:
+        """Return an encoding of the bi-graph.
+
+        The encoding contains three fields, separated by tabs and ending with a newline:
+        the group labels concatenated in node order, followed by the headerless graph6
+        encodings of the two graphs in sorted order.
+
+        Returns
+        -------
+        bytes
+            The encoding.
+
+        Examples
+        --------
+        >>> g = BiGraph(nx.cycle_graph(5), nx.path_graph(6))
+        >>> g.set_group_labels({0: 'A', 1: 'A', 2: 'B'})
+        >>> g.to_graph6_tsv()
+        b'AAB\\tDhc\\tEhCG\\n'
+
+        The graph pair is unordered, so the graph6 fields are sorted
+        and may not match the order of :meth:`BiGraph.graphs`:
+
+        >>> g = BiGraph(nx.path_graph(6), nx.cycle_graph(5))
+        >>> g.set_group_labels({0: 'A', 1: 'A', 2: 'B'})
+        >>> g.to_graph6_tsv()
+        b'AAB\\tDhc\\tEhCG\\n'
+        """
+        group_bytes = b"".join(gr.encode("ascii") for gr in self.group_labels)
+        graph_bytes = sorted([nx.to_graph6_bytes(g, header=False) for g in self._graph])
+        return group_bytes + b'\t' + graph_bytes[0].replace(b'\n', b'\t') + graph_bytes[1]
+
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Group labels
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
