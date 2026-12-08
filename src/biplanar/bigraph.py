@@ -16,6 +16,48 @@ class BiGraph():
     def __init__(self, incoming_graph_data_0, incoming_graph_data_1) -> None:
         self._graph = (nx.Graph(incoming_graph_data_0), nx.Graph(incoming_graph_data_1))
 
+    @classmethod
+    def from_tsv_bytes(cls, data: bytes, /) -> Self:
+        """Parse a bi-graph from its TSV byte representation.
+
+        The input data must follow the format produced by :meth:`BiGraph.to_tsv_bytes`.
+        A trailing newline is optional.
+
+        Parameters
+        ----------
+        data : bytes
+            A bi-graph encoding.
+
+        Returns
+        -------
+        Self
+            The bi-graph corresponding to the encoding.
+
+        Raises
+        ------
+        ValueError
+            If `data` is not formatted correctly or if the decoded bi-graph has invalid structure.
+
+        See Also
+        --------
+        :meth:`BiGraph.to_tsv_bytes`
+
+        Examples
+        --------
+        >>> bg = BiGraph.from_tsv_bytes(b'AAB\\tDhc\\tEhCG')
+        >>> bg.group_labels
+        ('A', 'A', 'B')
+        >>> for g in bg.graphs:
+        ...     print(g.edges)
+        [(0, 1), (0, 4), (1, 2), (2, 3), (3, 4)]
+        [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5)]
+        """
+        group_bytes, g0_bytes, g1_bytes = data.split(b'\t')
+        g = cls(nx.from_graph6_bytes(g0_bytes), nx.from_graph6_bytes(g1_bytes))
+        g.set_group_labels(dict(enumerate(group_bytes.decode("ascii"))))
+        g.check_structure()
+        return g
+
     @property
     def graphs(self) -> tuple[nx.Graph[int], nx.Graph[int]]:
         """The pair of partially labeled graphs.
@@ -87,11 +129,15 @@ class BiGraph():
         bytes
             The encoding.
 
+        See Also
+        --------
+        :meth:`BiGraph.from_tsv_bytes`
+
         Examples
         --------
         >>> g = BiGraph(nx.cycle_graph(5), nx.path_graph(6))
         >>> g.set_group_labels({0: 'A', 1: 'A', 2: 'B'})
-        >>> g.to_graph6_tsv()
+        >>> g.to_tsv_bytes()
         b'AAB\\tDhc\\tEhCG\\n'
 
         The graph pair is unordered, so the graph6 fields are sorted
@@ -99,7 +145,7 @@ class BiGraph():
 
         >>> g = BiGraph(nx.path_graph(6), nx.cycle_graph(5))
         >>> g.set_group_labels({0: 'A', 1: 'A', 2: 'B'})
-        >>> g.to_graph6_tsv()
+        >>> g.to_tsv_bytes()
         b'AAB\\tDhc\\tEhCG\\n'
         """
         group_bytes = b"".join(gr.encode("ascii") for gr in self.group_labels)
