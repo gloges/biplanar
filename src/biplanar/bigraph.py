@@ -3,9 +3,10 @@
 from __future__ import annotations
 from collections.abc import Collection, Generator, Iterable, Mapping
 from itertools import permutations, product
+from types import NotImplementedType
 from typing import Any, Self
 import networkx as nx
-from .partial_order import prune
+from .partial_order import pl_poset_eq, pl_poset_le, prune
 
 
 class BiGraph():
@@ -349,3 +350,47 @@ class BiGraph():
             if nx.is_planar(g_aug.graphs[i]):
                 results.append(g_aug)
         return results
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Partial order
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def __le__(self, other: object) -> bool | NotImplementedType:
+        if not isinstance(other, BiGraph):
+            return NotImplemented
+
+        if self.group_labels != other.group_labels:
+            raise ValueError(
+                "the two bi-graphs have different node groups: \n"
+                f"{self.group_labels} vs. {other.group_labels}"
+            )
+
+        for node_perm in self.labeled_node_permutations():
+            for graphs_ordered in (self._graph, reversed(self._graph)):
+                if all(
+                    pl_poset_le(nx.relabel_nodes(gi, node_perm), gj)
+                    for gi, gj in zip(graphs_ordered, other._graph)
+                ):
+                    return True
+
+        return False
+
+    def __eq__(self, other: object) -> bool | NotImplementedType:
+        if not isinstance(other, BiGraph):
+            return NotImplemented
+
+        if self.group_labels != other.group_labels:
+            raise ValueError(
+                "the two bi-graphs have different node groups: \n"
+                f"{self.group_labels} vs. {other.group_labels}"
+            )
+
+        for node_perm in self.labeled_node_permutations():
+            for graphs_ordered in (self._graph, reversed(self._graph)):
+                if all(
+                    pl_poset_eq(nx.relabel_nodes(gi, node_perm), gj)
+                    for gi, gj in zip(graphs_ordered, other._graph)
+                ):
+                    return True
+
+        return False
