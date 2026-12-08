@@ -163,6 +163,44 @@ class BiGraph():
             )
 
     def add_edge(self, u: int, v: int) -> list[Self]:
+        """Return copies of this bi-graph with an edge added between `u` and `v`.
+
+        If the edge is already present in either graph, return a single unchanged copy of this
+        bi-graph. Otherwise, try adding the `u—v` edge to each graph separately and return
+        only those copies for which the modified graph remains planar.
+        The original bi-graph is not modified.
+
+        Parameters
+        ----------
+        u, v : int
+            Two labeled nodes in the bi-graph.
+
+        Returns
+        -------
+        list[Self]
+            A single unchanged copy if the `u—v` edge is already present in this bi-graph.
+            Otherwise, up to two copies, one for each graph in which adding the edge preserves
+            planarity.
+
+        Raises
+        ------
+        ValueError
+            If the bi-graph does not have valid structure,
+            if `u == v` or if `u` and `v` are not labeled nodes.
+
+        Examples
+        --------
+        >>> g = BiGraph(nx.path_graph(4), nx.star_graph(3))
+        >>> g.set_group_labels(dict(enumerate("AABB")))
+        >>> for g_w_edge in g.add_edge(1, 3):
+        ...     print(g_w_edge.graphs[0].edges, '   ', g_w_edge.graphs[1].edges)
+        [(0, 1), (1, 2), (1, 3), (2, 3)]     [(0, 1), (0, 2), (0, 3)]
+        [(0, 1), (1, 2), (2, 3)]     [(0, 1), (0, 2), (0, 3), (1, 3)]
+
+        >>> for g_w_edge in g.add_edge(2, 3):
+        ...     print(g_w_edge.graphs[0].edges, '   ', g_w_edge.graphs[1].edges)
+        [(0, 1), (1, 2), (2, 3)]     [(0, 1), (0, 2), (0, 3)]
+        """
         if u == v:
             raise ValueError(f"u = v = {u!r} are not distinct")
         if not {u, v} <= self.group_labels.keys():
