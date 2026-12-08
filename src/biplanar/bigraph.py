@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from collections.abc import Collection, Mapping
-from typing import Any
+from typing import Any, Self
 import networkx as nx
 
 
@@ -23,6 +23,10 @@ class BiGraph():
         changes affect this bi-graph and may invalidate its structure.
         """
         return self._graph
+
+    def copy(self) -> Self:
+        """Return a copy of this bi-graph."""
+        return type(self)(self._graph[0].copy(), self._graph[1].copy())
 
     def check_structure(self) -> None:
         """Validate the structure of this bi-graph.
