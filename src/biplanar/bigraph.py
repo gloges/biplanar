@@ -1,7 +1,7 @@
 """Bi-graphs."""
 
 from __future__ import annotations
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from typing import Any, Self
 import networkx as nx
 from .partial_order import prune
@@ -119,3 +119,15 @@ class BiGraph():
         """Prune both partially labeled graphs using :func:`prune`."""
         for g in self._graph:
             prune(g)
+
+    def add_labeled_nodes(self, groups: Iterable[Any]) -> None:
+        groups = list(groups)
+        labeled_nodes = self.group_labels.keys()
+        first_new_labeled = max(labeled_nodes) + 1 if labeled_nodes else 0
+
+        # Reindex unlabeled nodes (in place) and add in new labeled nodes
+        for g in self._graph:
+            nx.relabel_nodes(g, {n: n + len(groups) for n in g if n >= first_new_labeled}, False)
+            g.add_nodes_from(
+                [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
+            )
