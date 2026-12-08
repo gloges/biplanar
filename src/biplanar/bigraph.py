@@ -1,10 +1,12 @@
 """Bi-graphs."""
 
 from __future__ import annotations
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Generator, Iterable, Mapping
+from itertools import permutations, product
+from types import NotImplementedType
 from typing import Any, Self
 import networkx as nx
-from .partial_order import prune
+from .partial_order import pl_poset_eq, pl_poset_le, prune
 
 
 class BiGraph():
@@ -201,6 +203,36 @@ class BiGraph():
         for g in self._graph:
             nx.remove_node_attributes(g, "group", nbunch=nbunch)
 
+    def labeled_node_permutations(self) -> Generator[dict[int, int]]:
+        """Yield all permutations of the labeled node indices that preserve group labels.
+
+        Yields
+        ------
+        dict[int, int]
+            A permutation of the labeled nodes.
+
+        Examples
+        --------
+        >>> g = BiGraph(nx.cycle_graph(4), nx.path_graph(5))
+        >>> g.set_group_labels(dict(enumerate("AABB")))
+        >>> for perm in g.labeled_node_permutations():
+        ...     print(perm)
+        {0: 0, 1: 1, 2: 2, 3: 3}
+        {0: 0, 1: 1, 2: 3, 3: 2}
+        {0: 1, 1: 0, 2: 2, 3: 3}
+        {0: 1, 1: 0, 2: 3, 3: 2}
+        """
+        groups_by_label: dict[str, list[int]] = {}
+        for i, gr in enumerate(self.group_labels):
+            groups_by_label.setdefault(gr, []).append(i)
+        groups = list(groups_by_label.values())
+        for group_perms in product(*[permutations(group) for group in groups]):
+            yield {
+                u: v
+                for group, group_perm in zip(groups, group_perms)
+                for u, v in zip(group, group_perm)
+            }
+
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Graph operations
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
@@ -318,3 +350,47 @@ class BiGraph():
             if nx.is_planar(g_aug.graphs[i]):
                 results.append(g_aug)
         return results
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Partial order
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def __le__(self, other: object) -> bool | NotImplementedType:
+        if not isinstance(other, BiGraph):
+            return NotImplemented
+
+        if self.group_labels != other.group_labels:
+            raise ValueError(
+                "the two bi-graphs have different node groups: \n"
+                f"{self.group_labels} vs. {other.group_labels}"
+            )
+
+        for node_perm in self.labeled_node_permutations():
+            for graphs_ordered in (self._graph, reversed(self._graph)):
+                if all(
+                    pl_poset_le(nx.relabel_nodes(gi, node_perm), gj)
+                    for gi, gj in zip(graphs_ordered, other._graph)
+                ):
+                    return True
+
+        return False
+
+    def __eq__(self, other: object) -> bool | NotImplementedType:
+        if not isinstance(other, BiGraph):
+            return NotImplemented
+
+        if self.group_labels != other.group_labels:
+            raise ValueError(
+                "the two bi-graphs have different node groups: \n"
+                f"{self.group_labels} vs. {other.group_labels}"
+            )
+
+        for node_perm in self.labeled_node_permutations():
+            for graphs_ordered in (self._graph, reversed(self._graph)):
+                if all(
+                    pl_poset_eq(nx.relabel_nodes(gi, node_perm), gj)
+                    for gi, gj in zip(graphs_ordered, other._graph)
+                ):
+                    return True
+
+        return False
