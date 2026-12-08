@@ -36,6 +36,8 @@ class BiGraph():
 
         - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
         The two graphs need not have the same numbers of nodes.
+        - In each graph, if a node has a `"group"` attribute its value
+        is a single printable ASCII character.
         - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
         - The two graphs have the same labeled nodes and matching group labels.
         - Each graph is planar.
@@ -48,6 +50,17 @@ class BiGraph():
 
         labeled = [nx.get_node_attributes(g, "group") for g in self._graph]
         for i, labeled_i in enumerate(labeled):
+            for n, gr in labeled_i.items():
+                if (
+                    not isinstance(gr, str)
+                    or len(gr) != 1
+                    or not gr.isascii()
+                    or not gr.isprintable()
+                ):
+                    raise ValueError(
+                        f"the group value {gr!r} of node {n!r} in graph {i} "
+                        "is not a single printable ASCII character"
+                    )
             if labeled_i.keys() != set(range(len(labeled_i))):
                 raise ValueError(
                     f"the labeled nodes of graph {i} ({labeled_i.keys()})"
@@ -67,14 +80,14 @@ class BiGraph():
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
     @property
-    def group_labels(self) -> frozendict[int, Any]:
+    def group_labels(self) -> tuple[str]:
         """The node `"group"` labels common to both graphs.
 
         The bi-graph must be valid in order for the group labels to be unambiguous.
         """
         self.check_structure()
-        # Known bug: https://github.com/microsoft/pyright/issues/11742
-        return frozendict(nx.get_node_attributes(self._graph[0], "group"))  # type: ignore
+        groups = nx.get_node_attributes(self._graph[0], "group")  # keys are 0,1,...,k-1
+        return tuple(groups[k] for k in range(len(groups)))
 
     def set_group_labels(self, values: Mapping[int, Any]) -> None:
         """Set node `"group"` attributes in both graphs.
@@ -142,18 +155,17 @@ class BiGraph():
         >>> bg = BiGraph(nx.cycle_graph(5), nx.cycle_graph(3))
         >>> bg.set_group_labels({0: 'A', 1: 'B'})
         >>> print(bg.group_labels)
-        frozendict({0: 'A', 1: 'B'})
+        ('A', 'B')
         >>> bg.add_labeled_nodes("ABC")
         >>> print(bg.group_labels)
-        frozendict({0: 'A', 1: 'B', 2: 'A', 3: 'B', 4: 'C'})
+        ('A', 'B', 'A', 'B', 'C')
         >>> print(bg.graphs[0].edges)
         [(0, 1), (0, 7), (1, 5), (5, 6), (6, 7)]
         >>> print(bg.graphs[1].edges)
         [(0, 1), (0, 5), (1, 5)]
         """
         groups = list(groups)
-        labeled_nodes = self.group_labels.keys()
-        first_new_labeled = max(labeled_nodes) + 1 if labeled_nodes else 0
+        first_new_labeled = len(self.group_labels)
 
         # Reindex unlabeled nodes (in place) and add in new labeled nodes
         for g in self._graph:
@@ -216,7 +228,7 @@ class BiGraph():
         """
         if u == v:
             raise ValueError(f"u = v = {u!r} are not distinct")
-        if not {u, v} <= self.group_labels.keys():
+        if not {u, v} <= set(range(len(self.group_labels))):
             raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
 
         if any(g.has_edge(u, v) for g in self._graph):
