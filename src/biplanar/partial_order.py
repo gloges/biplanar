@@ -15,12 +15,17 @@ def restricted_face_bracelets[T](
 ) -> list[Bracelet[T]]:
     """Return the face-boundary bracelets restricted to the specified nodes.
 
-    Each face's boundary walk in the planar embedding `emb` is turned into a :class:`Bracelet`
+    Each face's boundary in the planar embedding `emb` is turned into a :class:`Bracelet`
     for which cyclic rotations and reflections are treated as equivalent. Occurrences of nodes
-    not in `nodes_to_keep` are removed from the boundary walk; then each maximal cyclic run
+    not in `nodes_to_keep` are removed from the boundary; then each maximal cyclic run
     of identical consecutive nodes is collapsed to one occurrence using :meth:`Bracelet.collapsed`.
     Returns one bracelet for each face containing at least one retained node;
     duplicate bracelets are retained.
+
+    :meth:`PlanarEmbedding.faces()` constructs face-boundary walks by traversing edges,
+    so isolated nodes do not appear in those walks.
+    This function handles each isolated node separately, treating it as a degenerate one-node face.
+    If the node is in `nodes_to_keep`, it contributes a length-1 bracelet.
 
     Parameters
     ----------
@@ -33,8 +38,7 @@ def restricted_face_bracelets[T](
     Returns
     -------
     list[Bracelet[T]]
-        One :class:`Bracelet` per face boundary walk
-        containing at least one node in `nodes_to_keep`.
+        One :class:`Bracelet` per face boundary containing at least one node in `nodes_to_keep`.
 
     Examples
     --------
@@ -45,13 +49,21 @@ def restricted_face_bracelets[T](
     [Br(0, 1), Br(0), Br(0, 1), Br(1)]
     >>> restricted_face_bracelets(emb, {0})
     [Br(0), Br(0), Br(0)]
+
+    Each disconnected node give rise to a single length-1 bracelet:
+
+    >>> _, emb = nx.check_planarity(nx.empty_graph(3))
+    >>> restricted_face_bracelets(emb, {0, 1, 2})
+    [Br(0), Br(1), Br(2)]
     """
     emb.check_structure()
-    return [
+    face_bracelets = [
         Bracelet[T].from_iterable(face).restrict_beads(nodes_to_keep).collapsed()
         for face in emb.faces()  # type: ignore (TODO: PlanarEmbedding.faces is unknown?)
         if any(n in nodes_to_keep for n in face)
     ]
+    face_bracelets.extend([Bracelet(n) for n in emb if n in nodes_to_keep and emb.degree[n] == 0])
+    return face_bracelets
 
 
 def _reduced_face_bracelet_config[T](
@@ -60,7 +72,7 @@ def _reduced_face_bracelet_config[T](
 ) -> dict[Bracelet[T], int]:
     """Return the reduced face configuration of an embedding.
 
-    The face boundary walks in the embedding are restricted to `nodes_to_keep` using
+    The face boundaries in the embedding are restricted to `nodes_to_keep` using
     :func:`restricted_face_bracelets`. Bracelets of size one or two are removed if they appear
     as a contiguous sub-bracelet of another bracelet.
 
@@ -105,6 +117,10 @@ def _reduced_face_bracelet_config[T](
 
     >>> _reduced_face_bracelet_config(emb, {0})
     {Br(0): 1}
+
+    >>> _, emb = nx.check_planarity(nx.empty_graph(3))
+    >>> _reduced_face_bracelet_config(emb, {0, 1, 2})
+    {Br(2): 1, Br(0): 1, Br(1): 1}
     """
     # Collect separately the 1- and 2-node faces (for which at most one of each will be need)
     # On this initial scan through, 'faces' holds the (3+)-node faces and their multiplicity
@@ -139,7 +155,7 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
     The graphs are constructed in two steps:
 
     1) **Build distinct bracelet configurations.** For each planar embedding of `g`,
-    convert its face boundary walks to bracelets restricted to the labeled nodes, then reduce
+    convert its face boundaries to bracelets restricted to the labeled nodes, then reduce
     the configuration by omitting 1- and 2-node bracelets that are contiguous sub-bracelets
     of longer ones. Keep only distinct configurations across embeddings.
     2) **Construct a graph from each configuration.** Retain the labeled nodes and their labels.
