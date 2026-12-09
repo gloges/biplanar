@@ -47,11 +47,13 @@ def restricted_face_bracelets[T](
     [Br(0), Br(0), Br(0)]
     """
     emb.check_structure()
-    return [
+    face_bracelets = [
         Bracelet[T].from_iterable(face).restrict_beads(nodes_to_keep).collapsed()
         for face in emb.faces()  # type: ignore (TODO: PlanarEmbedding.faces is unknown?)
         if any(n in nodes_to_keep for n in face)
     ]
+    face_bracelets.extend([Bracelet(n) for n in emb if n in nodes_to_keep and emb.degree[n] == 0])
+    return face_bracelets
 
 
 def _reduced_face_bracelet_config[T](
