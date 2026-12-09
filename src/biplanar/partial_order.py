@@ -120,7 +120,7 @@ def _reduced_face_bracelet_config[T](
 
     >>> _, emb = nx.check_planarity(nx.empty_graph(3))
     >>> _reduced_face_bracelet_config(emb, {0, 1, 2})
-    {Br(0): 1, Br(1): 1, Br(2): 1}
+    {Br(2): 1, Br(0): 1, Br(1): 1}
     """
     # Collect separately the 1- and 2-node faces (for which at most one of each will be need)
     # On this initial scan through, 'faces' holds the (3+)-node faces and their multiplicity
