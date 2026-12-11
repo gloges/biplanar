@@ -6,7 +6,7 @@ import networkx as nx
 
 
 def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
-    """Return all planar graphs on the nodes `0` through `n-1`.
+    """Return all planar graphs on `n` nodes.
 
     The number of such graphs is OEIS sequence [A066537](https://oeis.org/A066537).
 
@@ -42,3 +42,44 @@ def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
                     graphs_by_num_edges[-1].append(g_new)
 
     return [g for graphs_k in graphs_by_num_edges for g in graphs_k]
+
+
+def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
+    """Return one representative of each isomorphism class of planar simple graphs with `n` nodes.
+
+    The representatives are selected from `networkx.graph_atlas_g()`, which contains graphs
+    with at most seven nodes. There, this function supports `n` up to 7.
+
+    The number of such graphs is OEIS sequence [A005470](https://oeis.org/A005470).
+
+    Parameters
+    ----------
+    n : int
+        Number of nodes.
+
+    Returns
+    -------
+    list[nx.Graph[int]]
+        Planar graphs with integer nodes `0` through `n-1`.
+
+    Raises
+    ------
+    ValueError
+        If `n > 7`.
+
+    Examples
+    --------
+    >>> [len(unlabeled_planar_graphs(n)) for n in range(8)]
+    [1, 1, 2, 4, 11, 33, 142, 822]
+    """
+    if n > 7:
+        raise ValueError("n > 7")
+    graphs = []
+    for g in nx.graph_atlas_g():
+        if g.number_of_nodes() < n:
+            continue
+        if g.number_of_nodes() > n:
+            break
+        if nx.is_planar(g):
+            graphs.append(g)
+    return graphs
