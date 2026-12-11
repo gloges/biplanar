@@ -324,6 +324,9 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
         if not any(g_cc & labeled <= h_cc & labeled for h_cc in h_ccs):
             return False
 
+    if "duals" not in h.graph or name not in h.graph["duals"]:
+        compute_maximal_pl_duals(h, name)
+
     return all(are_pl_dual(g, h_dual, name) for h_dual in h.graph["duals"][name])
 
 
