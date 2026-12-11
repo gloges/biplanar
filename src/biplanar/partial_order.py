@@ -311,11 +311,13 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
         )
     labeled = set(nx.get_node_attributes(g, name).keys())
 
-    for g_cc in nx.connected_components(g):
-        if not any(g_cc & labeled <= h_cc & labeled for h_cc in nx.connected_components(h)):
+    g_ccs = list(nx.connected_components(g))
+    h_ccs = list(nx.connected_components(h))
+    for g_cc in g_ccs:
+        if not any(g_cc & labeled <= h_cc & labeled for h_cc in h_ccs):
             return False
 
-    return all(are_pl_dual(g, h_dual, name) for h_dual in maximal_pl_duals(h, name))
+    return all(are_pl_dual(g, h_dual, name) for h_dual in h.graph["duals"][name])
 
 
 def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
