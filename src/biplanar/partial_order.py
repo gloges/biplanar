@@ -149,8 +149,8 @@ def _reduced_face_bracelet_config[T](
     return faces
 
 
-def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T | int]]:
-    """Return all maximal *pl*-dual graphs.
+def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
+    """Compute and save all maximal *pl*-dual graphs.
 
     The graphs are constructed in two steps:
 
@@ -163,18 +163,17 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
     Add edges between consecutive labeled nodes in each bracelet and connect each new unlabeled node
     to its corresponding labeled node.
 
+    After calling this method, the list of *pl*-dual graphs with respect to `name`
+    can be accessed by `g.graph["duals"][name]`.
+
+    Note that if `g` is nonplanar then it has no *pl*-duals.
+
     Parameters
     ----------
     g : nx.Graph[T]
         A partially labeled graph.
     name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
-
-    Returns
-    -------
-    list[nx.Graph[T | int]]
-        The maximal *pl*-dual graphs of `g` with respect to the `name` attribute.
-        If `g` is nonplanar, returns an empty list since it has no *pl*-dual graphs.
 
     Examples
     --------
@@ -184,7 +183,8 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
 
     >>> g = nx.path_graph(3)
     >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "group")
-    >>> for g_dual in maximal_pl_duals(g):
+    >>> compute_maximal_pl_duals(g)
+    >>> for g_dual in g.graph["duals"]["group"]:
     ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(sorted(g_dual.edges))
     {0: 'A', 1: 'B', 2: 'C'}
@@ -198,7 +198,8 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
 
     >>> g = nx.star_graph(4)
     >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "group")
-    >>> for g_dual in maximal_pl_duals(g):
+    >>> compute_maximal_pl_duals(g)
+    >>> for g_dual in g.graph["duals"]["group"]:
     ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(sorted(g_dual.edges))
     {1: 'A', 2: 'B', 3: 'C', 4: 'D'}
@@ -215,7 +216,8 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
 
     >>> g = nx.cycle_graph(3)
     >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "group")
-    >>> for g_dual in maximal_pl_duals(g):
+    >>> compute_maximal_pl_duals(g)
+    >>> for g_dual in g.graph["duals"]["group"]:
     ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(g_dual)
     {0: 'A', 1: 'B', 2: 'C'}
@@ -245,7 +247,9 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
                         graph.add_edge(u, unlabeled_nodes[i-1])
         return graph
 
-    return [graph_from_faces(face_combo) for face_combo in unique_face_combos]
+    g.graph.setdefault("duals", {})[name] = [
+        graph_from_faces(face_combo) for face_combo in unique_face_combos
+    ]
 
 
 def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
@@ -310,11 +314,16 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
         )
     labeled = set(nx.get_node_attributes(g, name).keys())
 
-    for g_cc in nx.connected_components(g):
-        if not any(g_cc & labeled <= h_cc & labeled for h_cc in nx.connected_components(h)):
+    g_ccs = list(nx.connected_components(g))
+    h_ccs = list(nx.connected_components(h))
+    for g_cc in g_ccs:
+        if not any(g_cc & labeled <= h_cc & labeled for h_cc in h_ccs):
             return False
 
-    return all(are_pl_dual(g, h_dual, name) for h_dual in maximal_pl_duals(h, name))
+    if "duals" not in h.graph or name not in h.graph["duals"]:
+        compute_maximal_pl_duals(h, name)
+
+    return all(are_pl_dual(g, h_dual, name) for h_dual in h.graph["duals"][name])
 
 
 def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
