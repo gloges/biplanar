@@ -149,7 +149,7 @@ def _reduced_face_bracelet_config[T](
     return faces
 
 
-def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T | int]]:
+def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
     """Return all maximal *pl*-dual graphs.
 
     The graphs are constructed in two steps:
@@ -245,7 +245,9 @@ def maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> list[nx.Graph[T 
                         graph.add_edge(u, unlabeled_nodes[i-1])
         return graph
 
-    return [graph_from_faces(face_combo) for face_combo in unique_face_combos]
+    g.graph.setdefault("duals", {})[name] = [
+        graph_from_faces(face_combo) for face_combo in unique_face_combos
+    ]
 
 
 def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
