@@ -183,7 +183,8 @@ def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
 
     >>> g = nx.path_graph(3)
     >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "group")
-    >>> for g_dual in maximal_pl_duals(g):
+    >>> compute_maximal_pl_duals(g)
+    >>> for g_dual in g.graph["duals"]["group"]:
     ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(sorted(g_dual.edges))
     {0: 'A', 1: 'B', 2: 'C'}
@@ -197,7 +198,8 @@ def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
 
     >>> g = nx.star_graph(4)
     >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "group")
-    >>> for g_dual in maximal_pl_duals(g):
+    >>> compute_maximal_pl_duals(g)
+    >>> for g_dual in g.graph["duals"]["group"]:
     ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(sorted(g_dual.edges))
     {1: 'A', 2: 'B', 3: 'C', 4: 'D'}
@@ -214,7 +216,8 @@ def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
 
     >>> g = nx.cycle_graph(3)
     >>> nx.set_node_attributes(g, dict(enumerate("ABC")), "group")
-    >>> for g_dual in maximal_pl_duals(g):
+    >>> compute_maximal_pl_duals(g)
+    >>> for g_dual in g.graph["duals"]["group"]:
     ...     print(nx.get_node_attributes(g_dual, "group"))
     ...     print(g_dual)
     {0: 'A', 1: 'B', 2: 'C'}
@@ -295,12 +298,16 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     >>> h = nx.star_graph(3)
     >>> nx.set_node_attributes(g, dict(enumerate("ABC", start=1)), "group")
     >>> nx.set_node_attributes(h, dict(enumerate("ABC", start=1)), "group")
+    >>> compute_maximal_pl_duals(g)
+    >>> compute_maximal_pl_duals(h)
     >>> pl_poset_le(g, h), pl_poset_le(h, g)
     (True, False)
     >>> g = nx.cycle_graph([1, 2, 3, 4])
     >>> h = nx.star_graph(4)
     >>> nx.set_node_attributes(g, dict(enumerate("ABCD", start=1)), "group")
     >>> nx.set_node_attributes(h, dict(enumerate("ABCD", start=1)), "group")
+    >>> compute_maximal_pl_duals(g)
+    >>> compute_maximal_pl_duals(h)
     >>> pl_poset_le(g, h), pl_poset_le(h, g)
     (False, False)
     """
