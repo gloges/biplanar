@@ -150,7 +150,7 @@ def _reduced_face_bracelet_config[T](
 
 
 def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
-    """Return all maximal *pl*-dual graphs.
+    """Compute and save all maximal *pl*-dual graphs.
 
     The graphs are constructed in two steps:
 
@@ -163,18 +163,17 @@ def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
     Add edges between consecutive labeled nodes in each bracelet and connect each new unlabeled node
     to its corresponding labeled node.
 
+    After calling this method, the list of *pl*-dual graphs with respect to `name`
+    can be accessed by `g.graph["duals"][name]`.
+
+    Note that if `g` is nonplanar then it has no *pl*-duals.
+
     Parameters
     ----------
     g : nx.Graph[T]
         A partially labeled graph.
     name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
-
-    Returns
-    -------
-    list[nx.Graph[T | int]]
-        The maximal *pl*-dual graphs of `g` with respect to the `name` attribute.
-        If `g` is nonplanar, returns an empty list since it has no *pl*-dual graphs.
 
     Examples
     --------
