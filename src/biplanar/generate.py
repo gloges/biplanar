@@ -1,8 +1,16 @@
 """Generation of partially labeled graphs."""
 
 from __future__ import annotations
-from itertools import combinations
+from collections.abc import Iterable
+from itertools import combinations, product
+from random import shuffle
+from tqdm import tqdm
 import networkx as nx
+from .partial_order import (
+    compute_maximal_labeled_edge_combos,
+    compute_maximal_pl_duals,
+    unique_elements
+)
 
 
 def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
@@ -137,3 +145,58 @@ def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
                 return False
 
     return True
+
+
+def partially_labeled_graphs(
+    node_labels: Iterable[str],
+    n_unlabeled_max: int,
+    name: str = "group"
+) -> list[nx.Graph[int]]:
+
+    node_labels = list(node_labels)
+    n_labeled = len(node_labels)
+    graphs_labeled = all_planar_graphs(n_labeled)
+    for g in graphs_labeled:
+        nx.set_node_attributes(g, dict(enumerate(node_labels)), name)
+
+    graphs_unlabeled = [
+        nx.relabel_nodes(g, {n: i for i, n in enumerate(g.nodes, start=n_labeled)})
+        for n_unlabeled in range(n_unlabeled_max + 1)
+        for g in unlabeled_planar_graphs(n_unlabeled)
+    ]
+
+    graph_pairs = list(product(graphs_labeled, graphs_unlabeled))
+    shuffle(graph_pairs)
+    graph_pairs = tqdm(graph_pairs, ascii=True, desc="0 candidate graphs")
+    graphs = []
+    for g_labeled, g_unlabeled in graph_pairs:
+        inter_edges = [
+            (u, n_labeled + v)
+            for u, v in product(range(n_labeled), range(len(g_unlabeled)))
+        ]
+        g0 = nx.union(g_labeled, g_unlabeled)
+        g0.graph["indices"] = []
+        g0_graphs = [[g0]]
+        while g0_graphs[-1]:
+            new_g0_graphs = []
+            for g in g0_graphs[-1]:
+                i_start = g.graph["indices"][-1] + 1 if g.graph["indices"] else 0
+                for i, e in enumerate(inter_edges[i_start:], start=i_start):
+                    g_new = g.copy()
+                    g_new.add_edge(*e)
+                    g_new.graph["indices"] = [*g.graph["indices"], i]
+                    if nx.is_planar(g_new):
+                        new_g0_graphs.append(g_new)
+            g0_graphs.append(new_g0_graphs)
+
+        for g0_graphs_k in g0_graphs:
+            for g in g0_graphs_k:
+                if _is_reduced(g):
+                    graphs.append(g)
+                    graph_pairs.set_description(f"{len(graphs)} candidate graphs")
+
+    for g in tqdm(graphs, ascii=True, desc="precomputing maximal duals & edge combos"):
+        compute_maximal_pl_duals(g)
+        compute_maximal_labeled_edge_combos(g)
+
+    return unique_elements(graphs, name, progress=True)
