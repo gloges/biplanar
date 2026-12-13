@@ -5,6 +5,7 @@ from collections.abc import Collection, Iterable
 from itertools import combinations
 import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
+from tqdm import tqdm
 from .bracelet import Bracelet
 from .compose_union import compose_union, _get_next_available_ints
 from .planar_embeddings import all_planar_embeddings
@@ -520,7 +521,12 @@ def prune(g: nx.Graph, name: str = "group") -> None:
             g.remove_node(n)
 
 
-def unique_elements[T](graphs: Iterable[nx.Graph[T]], name: str = "group") -> list[nx.Graph[T]]:
+def unique_elements[T](
+    graphs: Iterable[nx.Graph[T]],
+    name: str = "group",
+    *,
+    progress: bool = False
+) -> list[nx.Graph[T]]:
     """Return unique elements from `graphs`.
 
     Parameters
@@ -539,6 +545,8 @@ def unique_elements[T](graphs: Iterable[nx.Graph[T]], name: str = "group") -> li
         `pl_poset_eq(g, h, name)` is True.
     """
     unique_graphs_by_combos = {}
+    if progress:
+        graphs = tqdm(graphs, ascii=True)
     for g in graphs:
         key = frozenset(g.graph["addable-edges"][name])
         equiv = [pl_poset_eq(g, gi) for gi in unique_graphs_by_combos.setdefault(key, [])]
