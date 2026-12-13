@@ -83,3 +83,57 @@ def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
         if nx.is_planar(g):
             graphs.append(g)
     return graphs
+
+
+def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
+    """Return whether the partially labeled graph `g` is reduced.
+
+    A node is considered labeld when it has a `name` node attribute;
+    otherwise, it is considered unlabeled.
+
+    `g` is *not* reduced if any of the following conditions is met:
+
+    - An unlabeled node has degree `≤ 2`.
+    - A pair of neighbors of an unlabeled, degree-3 node are joined by an edge.
+    - A connected component has only unlabeled nodes.
+    - Removing a node results in a connected component with only unlabeled nodes.
+
+    If `g` is not reduced then there is another graph with fewer unlabeled nodes or fewer edges
+    that is equivalent to `g` (has the same set of *pl*-dual graphs).
+    The converse is not necessarily true; if this function returns `True` there still
+    may be a "simpler" graph equivalent to `g`.
+
+    Parameters
+    ----------
+    g : nx.Graph
+        A partially labeled graph.
+    name : str, optional (default="group")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    bool
+        Returns `False` if any of the above conditions are met; otherwise, returns `True`.
+    """
+    if any(g.degree[n] <= 2 and name not in g.nodes[n] for n in g):
+        return False
+
+    for n in g:
+        if g.degree[n] == 3 and name not in g.nodes[n]:
+            if any(g.has_edge(u, v) for u, v in combinations(g.neighbors(n), 2)):
+                return False
+
+    g_ccs = list(nx.connected_components(g))
+
+    for cc in g_ccs:
+        if all(name not in g.nodes[n] for n in cc):
+            return False
+
+    for n in g:
+        g_less = g.copy()
+        g_less.remove_node(n)
+        for cc in nx.connected_components(g_less):
+            if all(name not in g.nodes[n] for n in cc):
+                return False
+
+    return True
