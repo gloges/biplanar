@@ -396,6 +396,18 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     if "duals" not in h.graph or name not in h.graph["duals"]:
         compute_maximal_pl_duals(h, name)
 
+    if "addable-edges" not in g.graph or name not in g.graph["addable-edges"]:
+        compute_maximal_labeled_edge_combos(g, name)
+    if "addable-edges" not in h.graph or name not in h.graph["addable-edges"]:
+        compute_maximal_labeled_edge_combos(h, name)
+
+    for addable_edges_h in h.graph["addable-edges"][name]:
+        if not any(
+            addable_edges_h <= addable_edges_g
+            for addable_edges_g in g.graph["addable-edges"][name]
+        ):
+            return False
+
     return all(are_pl_dual(g, h_dual, name) for h_dual in h.graph["duals"][name])
 
 
@@ -414,6 +426,14 @@ def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     bool
         `True` if both `g ≾ h` and `h ≾ g`; otherwise `False`.
     """
+
+    if "addable-edges" not in g.graph or name not in g.graph["addable-edges"]:
+        compute_maximal_labeled_edge_combos(g, name)
+    if "addable-edges" not in h.graph or name not in h.graph["addable-edges"]:
+        compute_maximal_labeled_edge_combos(h, name)
+    if g.graph["addable-edges"][name] != h.graph["addable-edges"][name]:
+        return False
+
     return pl_poset_le(g, h, name) and pl_poset_le(h, g, name)  # pylint: disable=W1114
 
 
