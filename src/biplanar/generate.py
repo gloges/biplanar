@@ -147,12 +147,49 @@ def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
     return True
 
 
-def partially_labeled_graphs(
+# pylint: disable=R0914:too-many-locals
+def unique_partially_labeled_graphs(
     node_labels: Iterable[str],
     n_unlabeled_max: int,
     name: str = "group"
 ) -> list[nx.Graph[int]]:
+    """Return one representative for each partially labeled graph equivalence class.
 
+    The returned graphs contain labeled nodes `0` through `n_labeled - 1`, where
+    `n_labeled = len(node_labels)`. Node `i` receives `node_labels[i]` as its `name` attribute.
+
+    Generation includes only planar graphs with between zero and `n_unlabeled_max` unlabeled nodes.
+    Representative graphs are chosen to have as few nodes and edges among equivalent graphs.
+
+    Parameters
+    ----------
+    node_labels : Iterable[str]
+        Labels for the nodes `0` through `n_labeled - 1``.
+    n_unlabeled_max : int
+        Maximum number of unlabeled nodes to include.
+    name : str, optional (default="group")
+        Node attribute used to store labels.
+
+    Returns
+    -------
+    list[nx.Graph[int]]
+        Planar partially labeled graphs representing distinct *pl*-poset equivalence classes.
+        No pair of returned graphs satisfied `pl_poset_eq(g, h, name)`.
+        Every generated graph is equivalent to exactly one returned graph.
+
+    Notes
+    -----
+    "Unique" here means unique up to `pl_poset_eq`, not uniqueness up to graph isomorphism.
+
+    Examples
+    --------
+    >>> [len(unique_partially_labeled_graphs("A", k)) for k in range(5)]
+    [1, 1, 1, 1, 1]
+    >>> [len(unique_partially_labeled_graphs("AA", k)) for k in range(5)]
+    [2, 2, 2, 3, 3]
+    >>> [len(unique_partially_labeled_graphs("AAA", k)) for k in range(4)]
+    [8, 9, 17, 29]
+    """
     node_labels = list(node_labels)
     n_labeled = len(node_labels)
     graphs_labeled = all_planar_graphs(n_labeled)
