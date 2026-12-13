@@ -174,7 +174,7 @@ def unique_partially_labeled_graphs(
     -------
     list[nx.Graph[int]]
         Planar partially labeled graphs representing distinct *pl*-poset equivalence classes.
-        No pair of returned graphs satisfied `pl_poset_eq(g, h, name)`.
+        No pair of returned graphs satisfies `pl_poset_eq(g, h, name)`.
         Every generated graph is equivalent to exactly one returned graph.
 
     Notes
