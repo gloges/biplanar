@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from collections.abc import Collection
+from itertools import combinations
 import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
 from .bracelet import Bracelet
@@ -250,6 +251,44 @@ def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
     g.graph.setdefault("duals", {})[name] = [
         graph_from_faces(face_combo) for face_combo in unique_face_combos
     ]
+
+
+def compute_maximal_labeled_edge_combos[T](g: nx.Graph[T], name: str = "group") -> None:
+    # Collect pairs of labeled nodes and extract those which are edges in the graph
+    # (these will be in every maximal edge combo)
+    edges = list(combinations(nx.get_node_attributes(g, name).keys(), r=2))
+    edge_set_0 = []
+    for i, (u, v) in reversed(list(enumerate(edges))):
+        if g.has_edge(u, v):
+            edge_set_0.append(frozenset({u, v}))
+            edges.pop(i)
+
+    g.graph.setdefault("addable-edges", {})[name] = set[frozenset[frozenset[T]]]()
+
+    # Grow combos of compatible edges (store increasing sequences of indices into 'edges')
+    # Check *all* edges to see if the combo is maximal, but only save to the set
+    # of larger index combos if the sequence remains increasing (to avoid duplicates)
+    index_combos = [()]
+    while index_combos:
+        index_combos_larger = []
+        for index_combo in index_combos:
+            is_maximal = True
+            for i in range(len(edges)):
+                if i in index_combo:
+                    continue
+                index_combo_new = (*index_combo, i)
+                g_aug = g.copy()
+                for j in index_combo_new:
+                    g_aug.add_edge(*edges[j])
+                if nx.is_planar(g_aug):
+                    is_maximal = False
+                    if not index_combo or i > max(index_combo):
+                        index_combos_larger.append(index_combo_new)
+            if is_maximal:
+                g.graph["addable-edges"][name].add(
+                    frozenset({*edge_set_0, *[frozenset(edges[i]) for i in index_combo]})
+                )
+        index_combos = index_combos_larger
 
 
 def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
