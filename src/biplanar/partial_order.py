@@ -1,7 +1,7 @@
 """Partial order relation on partially labeled graphs."""
 
 from __future__ import annotations
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from itertools import combinations
 import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
@@ -518,3 +518,38 @@ def prune(g: nx.Graph, name: str = "group") -> None:
             nbr1, nbr2 = g.neighbors(n)
             g.add_edge(nbr1, nbr2)
             g.remove_node(n)
+
+
+def unique_elements[T](graphs: Iterable[nx.Graph[T]], name: str = "group") -> list[nx.Graph[T]]:
+    """Return unique elements from `graphs`.
+
+    Parameters
+    ----------
+    Iterable[nx.Graph[T]]
+        Iterable of partially labeled graphs.
+    name : str, optional (default="group")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    list[nx.Graph[T]]
+        Unique elements of `graphs`;
+        for all pairs `g, h` in the returned list `pl_poset_eq(g, h, name)` is `False`,
+        and for every `g` in `graphs` there exists some `h` in the returned list for which
+        `pl_poset_eq(g, h, name)` is True.
+    """
+    unique_graphs_by_combos = {}
+    for g in graphs:
+        key = frozenset(g.graph["addable-edges"][name])
+        equiv = [pl_poset_eq(g, gi) for gi in unique_graphs_by_combos.setdefault(key, [])]
+        if not any(equiv):
+            # 'g' is distinct from all those processed so far
+            unique_graphs_by_combos[key].append(g)
+            continue
+        # 'g' is equivalent to a graph that has already been processed
+        # Replace it if 'g' has (fewer nodes) or (the same number of nodes and fewer edges)
+        i = equiv.index(True)
+        g_equiv = unique_graphs_by_combos[key][i]
+        if (len(g), g.number_of_edges()) < (len(g_equiv), g_equiv.number_of_edges()):
+            unique_graphs_by_combos[key][i] = g
+    return [g for unique_graphs in unique_graphs_by_combos.values() for g in unique_graphs]
