@@ -254,6 +254,40 @@ def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
 
 
 def compute_maximal_labeled_edge_combos[T](g: nx.Graph[T], name: str = "group") -> None:
+    """Compute and save all maximal combinations of edges between labeled nodes.
+
+    A labeled edge combo is a set of edges between labeled nodes which can be added to `g` while
+    retaining planarity. A combo is maximal if it is not a subset of any other labeled edge combo.
+
+    After calling this method, the list of maximal labeled edge combos with respect to `name`
+    can be accessed by `g.graph["addable-edges"][name]`.
+
+    Parameters
+    ----------
+    g : nx.Graph[T]
+        A partially labeled graph.
+    name : str, optional (default="group")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Examples
+    --------
+    >>> g = nx.empty_graph(3)
+    >>> nx.set_node_attributes(g, dict(enumerate("AABB")), "group")
+    >>> compute_maximal_labeled_edge_combos(g)
+    >>> g.graph["addable-edges"]["group"]
+    {frozenset({frozenset({0, 1}), frozenset({0, 2}), frozenset({1, 2})})}
+
+    In the following example the `0—1` and `0—2` edges are both possible but not simultaneously:
+
+    >>> g = nx.complete_graph(5)
+    >>> g.remove_edges_from([(0, 1), (0, 2)])
+    >>> nx.set_node_attributes(g, dict(enumerate("AAA")), "group")
+    >>> compute_maximal_labeled_edge_combos(g)
+    >>> for combo in g.graph["addable-edges"]["group"]:
+    ...     print(combo)
+    frozenset({frozenset({0, 1}), frozenset({1, 2})})
+    frozenset({frozenset({0, 2}), frozenset({1, 2})})
+    """
     # Collect pairs of labeled nodes and extract those which are edges in the graph
     # (these will be in every maximal edge combo)
     edges = list(combinations(nx.get_node_attributes(g, name).keys(), r=2))
