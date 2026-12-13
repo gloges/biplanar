@@ -1,8 +1,16 @@
 """Generation of partially labeled graphs."""
 
 from __future__ import annotations
-from itertools import combinations
+from collections.abc import Iterable
+from itertools import combinations, product
+from random import shuffle
+from tqdm import tqdm
 import networkx as nx
+from .partial_order import (
+    compute_maximal_labeled_edge_combos,
+    compute_maximal_pl_duals,
+    unique_elements
+)
 
 
 def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
@@ -83,3 +91,149 @@ def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
         if nx.is_planar(g):
             graphs.append(g)
     return graphs
+
+
+def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
+    """Return whether the partially labeled graph `g` is reduced.
+
+    A node is considered labeld when it has a `name` node attribute;
+    otherwise, it is considered unlabeled.
+
+    `g` is *not* reduced if any of the following conditions is met:
+
+    - An unlabeled node has degree `≤ 2`.
+    - A pair of neighbors of an unlabeled, degree-3 node are joined by an edge.
+    - A connected component has only unlabeled nodes.
+    - Removing a node results in a connected component with only unlabeled nodes.
+
+    If `g` is not reduced then there is another graph with fewer unlabeled nodes or fewer edges
+    that is equivalent to `g` (has the same set of *pl*-dual graphs).
+    The converse is not necessarily true; if this function returns `True` there still
+    may be a "simpler" graph equivalent to `g`.
+
+    Parameters
+    ----------
+    g : nx.Graph
+        A partially labeled graph.
+    name : str, optional (default="group")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+
+    Returns
+    -------
+    bool
+        Returns `False` if any of the above conditions are met; otherwise, returns `True`.
+    """
+    if any(g.degree[n] <= 2 and name not in g.nodes[n] for n in g):
+        return False
+
+    for n in g:
+        if g.degree[n] == 3 and name not in g.nodes[n]:
+            if any(g.has_edge(u, v) for u, v in combinations(g.neighbors(n), 2)):
+                return False
+
+    g_ccs = list(nx.connected_components(g))
+
+    for cc in g_ccs:
+        if all(name not in g.nodes[n] for n in cc):
+            return False
+
+    for n in g:
+        g_less = g.copy()
+        g_less.remove_node(n)
+        for cc in nx.connected_components(g_less):
+            if all(name not in g.nodes[n] for n in cc):
+                return False
+
+    return True
+
+
+# pylint: disable=R0914:too-many-locals
+def unique_partially_labeled_graphs(
+    node_labels: Iterable[str],
+    n_unlabeled_max: int,
+    name: str = "group"
+) -> list[nx.Graph[int]]:
+    """Return one representative for each partially labeled graph equivalence class.
+
+    The returned graphs contain labeled nodes `0` through `n_labeled - 1`, where
+    `n_labeled = len(node_labels)`. Node `i` receives `node_labels[i]` as its `name` attribute.
+
+    Generation includes only planar graphs with between zero and `n_unlabeled_max` unlabeled nodes.
+    Representative graphs are chosen to have as few nodes and edges among equivalent graphs.
+
+    Parameters
+    ----------
+    node_labels : Iterable[str]
+        Labels for the nodes `0` through `n_labeled - 1``.
+    n_unlabeled_max : int
+        Maximum number of unlabeled nodes to include.
+    name : str, optional (default="group")
+        Node attribute used to store labels.
+
+    Returns
+    -------
+    list[nx.Graph[int]]
+        Planar partially labeled graphs representing distinct *pl*-poset equivalence classes.
+        No pair of returned graphs satisfies `pl_poset_eq(g, h, name)`.
+        Every generated graph is equivalent to exactly one returned graph.
+
+    Notes
+    -----
+    "Unique" here means unique up to `pl_poset_eq`, not uniqueness up to graph isomorphism.
+
+    Examples
+    --------
+    >>> [len(unique_partially_labeled_graphs("A", k)) for k in range(5)]
+    [1, 1, 1, 1, 1]
+    >>> [len(unique_partially_labeled_graphs("AA", k)) for k in range(5)]
+    [2, 2, 2, 3, 3]
+    >>> [len(unique_partially_labeled_graphs("AAA", k)) for k in range(4)]
+    [8, 9, 17, 29]
+    """
+    node_labels = list(node_labels)
+    n_labeled = len(node_labels)
+    graphs_labeled = all_planar_graphs(n_labeled)
+    for g in graphs_labeled:
+        nx.set_node_attributes(g, dict(enumerate(node_labels)), name)
+
+    graphs_unlabeled = [
+        nx.relabel_nodes(g, {n: i for i, n in enumerate(g.nodes, start=n_labeled)})
+        for n_unlabeled in range(n_unlabeled_max + 1)
+        for g in unlabeled_planar_graphs(n_unlabeled)
+    ]
+
+    graph_pairs = list(product(graphs_labeled, graphs_unlabeled))
+    shuffle(graph_pairs)
+    graph_pairs = tqdm(graph_pairs, ascii=True, desc="0 candidate graphs")
+    graphs = []
+    for g_labeled, g_unlabeled in graph_pairs:
+        inter_edges = [
+            (u, n_labeled + v)
+            for u, v in product(range(n_labeled), range(len(g_unlabeled)))
+        ]
+        g0 = nx.union(g_labeled, g_unlabeled)
+        g0.graph["indices"] = []
+        g0_graphs = [[g0]]
+        while g0_graphs[-1]:
+            new_g0_graphs = []
+            for g in g0_graphs[-1]:
+                i_start = g.graph["indices"][-1] + 1 if g.graph["indices"] else 0
+                for i, e in enumerate(inter_edges[i_start:], start=i_start):
+                    g_new = g.copy()
+                    g_new.add_edge(*e)
+                    g_new.graph["indices"] = [*g.graph["indices"], i]
+                    if nx.is_planar(g_new):
+                        new_g0_graphs.append(g_new)
+            g0_graphs.append(new_g0_graphs)
+
+        for g0_graphs_k in g0_graphs:
+            for g in g0_graphs_k:
+                if _is_reduced(g):
+                    graphs.append(g)
+                    graph_pairs.set_description(f"{len(graphs)} candidate graphs")
+
+    for g in tqdm(graphs, ascii=True, desc="precomputing maximal duals & edge combos"):
+        compute_maximal_pl_duals(g)
+        compute_maximal_labeled_edge_combos(g)
+
+    return unique_elements(graphs, name, progress=True)

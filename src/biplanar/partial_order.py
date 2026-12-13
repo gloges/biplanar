@@ -1,10 +1,11 @@
 """Partial order relation on partially labeled graphs."""
 
 from __future__ import annotations
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from itertools import combinations
 import networkx as nx
 from networkx.algorithms.planarity import PlanarEmbedding
+from tqdm import tqdm
 from .bracelet import Bracelet
 from .compose_union import compose_union, _get_next_available_ints
 from .planar_embeddings import all_planar_embeddings
@@ -518,3 +519,55 @@ def prune(g: nx.Graph, name: str = "group") -> None:
             nbr1, nbr2 = g.neighbors(n)
             g.add_edge(nbr1, nbr2)
             g.remove_node(n)
+
+
+def unique_elements[T](
+    graphs: Iterable[nx.Graph[T]],
+    name: str = "group",
+    *,
+    progress: bool = False
+) -> list[nx.Graph[T]]:
+    """Return representatives for distinct partially labeled graph equivalence classes.
+
+    Graphs are compared using :func:`pl_poset_eq`. Among equivalent graphs, those with fewer nodes
+    are favored and if there is a tie then those with fewer edges are favored.
+
+    Parameters
+    ----------
+    graphs : Iterable[nx.Graph[T]]
+        Partially labeled graphs to filter.
+    name : str, optional (default="group")
+        Attribute name used to distinguish between labeled and unlabeled nodes.
+    progress : bool, optional (default=False)
+        Whether to display a progress bar while processing `graphs`.
+
+    Returns
+    -------
+    list[nx.Graph[T]]
+        Representatives of the equivalence classes represented by `graphs`.
+        No pair of returned graphs satisfies `pl_poset_eq(g, h, name)`.
+        Every graph in `graphs` is equivalent to at least one returned graph.
+
+    Notes
+    -----
+    “Unique” here means unique up to *pl*-poset equivalence, not graph isomorphism.
+    Each graph in `graphs` must have the `addable-edges` precomputed under `name` using
+    :func:`compute_maximal_labeled_edge_combos`.
+    """
+    unique_graphs_by_combos = {}
+    if progress:
+        graphs = tqdm(graphs, ascii=True)
+    for g in graphs:
+        key = frozenset(g.graph["addable-edges"][name])
+        equiv = [pl_poset_eq(g, gi, name) for gi in unique_graphs_by_combos.setdefault(key, [])]
+        if not any(equiv):
+            # 'g' is distinct from all those processed so far
+            unique_graphs_by_combos[key].append(g)
+            continue
+        # 'g' is equivalent to a graph that has already been processed
+        # Replace it if 'g' has (fewer nodes) or (the same number of nodes and fewer edges)
+        i = equiv.index(True)
+        g_equiv = unique_graphs_by_combos[key][i]
+        if (len(g), g.number_of_edges()) < (len(g_equiv), g_equiv.number_of_edges()):
+            unique_graphs_by_combos[key][i] = g
+    return [g for unique_graphs in unique_graphs_by_combos.values() for g in unique_graphs]
