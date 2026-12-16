@@ -1,11 +1,12 @@
 """Generation of partially labeled graphs."""
 
 from __future__ import annotations
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from itertools import combinations, product
 from random import shuffle
 from tqdm import tqdm
 import networkx as nx
+from networkx.algorithms.isomorphism import GraphMatcher
 from .partial_order import (
     compute_maximal_labeled_edge_combos,
     compute_maximal_pl_duals,
@@ -93,28 +94,66 @@ def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
     return graphs
 
 
-def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
-    """Return whether the partially labeled graph `g` is reduced.
-
-    A node is considered labeld when it has a `name` node attribute;
-    otherwise, it is considered unlabeled.
-
-    `g` is *not* reduced if any of the following conditions is met:
-
-    - An unlabeled node has degree `≤ 2`.
-    - A pair of neighbors of an unlabeled, degree-3 node are joined by an edge.
-    - A connected component has only unlabeled nodes.
-    - Removing a node results in a connected component with only unlabeled nodes.
-
-    If `g` is not reduced then there is another graph with fewer unlabeled nodes or fewer edges
-    that is equivalent to `g` (has the same set of *pl*-dual graphs).
-    The converse is not necessarily true; if this function returns `True` there still
-    may be a "simpler" graph equivalent to `g`.
+def automorphism_orbits[T](g: nx.Graph[T]) -> set[frozenset[T]]:
+    """Return the sets of nodes which are related by automorphisms of `g`.
 
     Parameters
     ----------
-    g : nx.Graph
+    g : nx.Graph[T]
+
+    Returns
+    -------
+    set[frozenset[T]]
+        The node orbits under the automorphism group of `g`.
+
+    Examples
+    --------
+    >>> g = nx.disjoint_union(nx.complete_graph(4), nx.path_graph(5))
+    >>> for orbit in automorphism_orbits(g):
+    ...     print(sorted(orbit))
+    [6]
+    [0, 1, 2, 3]
+    [4, 8]
+    [5, 7]
+    """
+    orbit = {n: {n} for n in g}
+    for isomorphism in GraphMatcher(g, g).isomorphisms_iter():
+        for n, image in isomorphism.items():
+            orbit[n].add(image)
+    return {frozenset(orb) for orb in orbit.values()}
+
+
+def _is_reduced(
+    g: nx.Graph[int],
+    node_orbits: Collection[Collection[int]],
+    name: str = "group"
+) -> bool:
+    """Return whether the partially labeled graph `g` is reduced.
+
+    A node is labeled when it has a `name` node attribute and unlabeled otherwise.
+
+    `g` is *not* reduced if either of the following holds:
+
+    - It fails a structural reduction condition:
+        - An unlabeled node has degree at most 2.
+        - Neighbors of an unlabeled degree-3 node are adjacent.
+        - A connected component contains only unlabeled nodes.
+        - Removing a node leaves an entirely unlabeled connected component.
+    - The unlabeled nodes are not in canonical orbit order. Within each automorphism
+    orbit of the subgraph induced by the unlabeled nodes, nodes are ordered by
+    degree, then by the sorted neighbor sets excluding the paired orbit neighbor.
+
+    The structural conditions imply that an equivalent graph with fewer unlabeled
+    nodes or fewer edges exists. The orbit-canonicalization condition instead
+    eliminates equivalent relabelings under automorphisms of the unlabeled subgraph.
+
+    Parameters
+    ----------
+    g : nx.Graph[int]
         A partially labeled graph.
+    node_orbits : Collection[Collection[int]]
+        Pre-computed orbits of the unlabeled nodes under automorphism
+        of the subgraph induced by the unlabeled nodes.
     name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
@@ -144,6 +183,15 @@ def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
             if all(name not in g.nodes[n] for n in cc):
                 return False
 
+    for orbit in node_orbits:
+        orbit_sorted = sorted(orbit)
+        for i, j in zip(orbit_sorted[:-1], orbit_sorted[1:]):
+            if g.degree[i] > g.degree[j] or (
+                g.degree[i] == g.degree[j]
+                and sorted(set(g.neighbors(i)) - {j}) > sorted(set(g.neighbors(j)) - {i})
+            ):
+                return False
+
     return True
 
 
@@ -164,7 +212,7 @@ def unique_partially_labeled_graphs(
     Parameters
     ----------
     node_labels : Iterable[str]
-        Labels for the nodes `0` through `n_labeled - 1``.
+        Labels for the nodes `0` through `n_labeled - 1`.
     n_unlabeled_max : int
         Maximum number of unlabeled nodes to include.
     name : str, optional (default="group")
@@ -201,22 +249,27 @@ def unique_partially_labeled_graphs(
         for n_unlabeled in range(n_unlabeled_max + 1)
         for g in unlabeled_planar_graphs(n_unlabeled)
     ]
+    unlabeled_orbits = [automorphism_orbits(g) for g in graphs_unlabeled]
 
-    graph_pairs = list(product(graphs_labeled, graphs_unlabeled))
+    graph_pairs = list(product(graphs_labeled, zip(graphs_unlabeled, unlabeled_orbits)))
     shuffle(graph_pairs)
     graph_pairs = tqdm(graph_pairs, ascii=True, desc="0 candidate graphs")
     graphs = []
-    for g_labeled, g_unlabeled in graph_pairs:
+    for g_labeled, (g_unlabeled, node_orbits) in graph_pairs:
         inter_edges = [
             (u, n_labeled + v)
             for u, v in product(range(n_labeled), range(len(g_unlabeled)))
         ]
         g0 = nx.union(g_labeled, g_unlabeled)
         g0.graph["indices"] = []
-        g0_graphs = [[g0]]
-        while g0_graphs[-1]:
+        g0_graphs = [g0]
+        while g0_graphs:
+            for g in g0_graphs:
+                if _is_reduced(g, node_orbits, name):
+                    graphs.append(g)
+                    graph_pairs.set_description(f"{len(graphs)} candidate graphs")
             new_g0_graphs = []
-            for g in g0_graphs[-1]:
+            for g in g0_graphs:
                 i_start = g.graph["indices"][-1] + 1 if g.graph["indices"] else 0
                 for i, e in enumerate(inter_edges[i_start:], start=i_start):
                     g_new = g.copy()
@@ -224,13 +277,7 @@ def unique_partially_labeled_graphs(
                     g_new.graph["indices"] = [*g.graph["indices"], i]
                     if nx.is_planar(g_new):
                         new_g0_graphs.append(g_new)
-            g0_graphs.append(new_g0_graphs)
-
-        for g0_graphs_k in g0_graphs:
-            for g in g0_graphs_k:
-                if _is_reduced(g):
-                    graphs.append(g)
-                    graph_pairs.set_description(f"{len(graphs)} candidate graphs")
+            g0_graphs = new_g0_graphs
 
     for g in tqdm(graphs, ascii=True, desc="precomputing maximal duals & edge combos"):
         compute_maximal_pl_duals(g)
