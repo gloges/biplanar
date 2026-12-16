@@ -1,7 +1,7 @@
 """Generation of partially labeled graphs."""
 
 from __future__ import annotations
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from itertools import combinations, product
 from random import shuffle
 from tqdm import tqdm
@@ -123,7 +123,11 @@ def automorphism_orbits[T](g: nx.Graph[T]) -> set[frozenset[T]]:
     return {frozenset(orb) for orb in orbit.values()}
 
 
-def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
+def _is_reduced(
+    g: nx.Graph[int],
+    node_orbits: Collection[Collection[int]],
+    name: str = "group"
+) -> bool:
     """Return whether the partially labeled graph `g` is reduced.
 
     A node is considered labeld when it has a `name` node attribute;
@@ -172,6 +176,15 @@ def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
         g_less.remove_node(n)
         for cc in nx.connected_components(g_less):
             if all(name not in g.nodes[n] for n in cc):
+                return False
+
+    for orbit in node_orbits:
+        orbit_sorted = sorted(orbit)
+        for i, j in zip(orbit_sorted[:-1], orbit_sorted[1:]):
+            if g.degree[i] > g.degree[j] or (
+                g.degree[i] == g.degree[j]
+                and sorted(set(g.neighbors(i)) - {j}) > sorted(set(g.neighbors(j)) - {i})
+            ):
                 return False
 
     return True
@@ -231,22 +244,27 @@ def unique_partially_labeled_graphs(
         for n_unlabeled in range(n_unlabeled_max + 1)
         for g in unlabeled_planar_graphs(n_unlabeled)
     ]
+    unlabeled_orbits = [automorphism_orbits(g) for g in graphs_unlabeled]
 
-    graph_pairs = list(product(graphs_labeled, graphs_unlabeled))
+    graph_pairs = list(product(graphs_labeled, zip(graphs_unlabeled, unlabeled_orbits)))
     shuffle(graph_pairs)
     graph_pairs = tqdm(graph_pairs, ascii=True, desc="0 candidate graphs")
     graphs = []
-    for g_labeled, g_unlabeled in graph_pairs:
+    for g_labeled, (g_unlabeled, node_orbits) in graph_pairs:
         inter_edges = [
             (u, n_labeled + v)
             for u, v in product(range(n_labeled), range(len(g_unlabeled)))
         ]
         g0 = nx.union(g_labeled, g_unlabeled)
         g0.graph["indices"] = []
-        g0_graphs = [[g0]]
-        while g0_graphs[-1]:
+        g0_graphs = [g0]
+        while g0_graphs:
+            for g in g0_graphs:
+                if _is_reduced(g, node_orbits, name):
+                    graphs.append(g)
+                    graph_pairs.set_description(f"{len(graphs)} candidate graphs")
             new_g0_graphs = []
-            for g in g0_graphs[-1]:
+            for g in g0_graphs:
                 i_start = g.graph["indices"][-1] + 1 if g.graph["indices"] else 0
                 for i, e in enumerate(inter_edges[i_start:], start=i_start):
                     g_new = g.copy()
@@ -254,13 +272,7 @@ def unique_partially_labeled_graphs(
                     g_new.graph["indices"] = [*g.graph["indices"], i]
                     if nx.is_planar(g_new):
                         new_g0_graphs.append(g_new)
-            g0_graphs.append(new_g0_graphs)
-
-        for g0_graphs_k in g0_graphs:
-            for g in g0_graphs_k:
-                if _is_reduced(g):
-                    graphs.append(g)
-                    graph_pairs.set_description(f"{len(graphs)} candidate graphs")
+            g0_graphs = new_g0_graphs
 
     for g in tqdm(graphs, ascii=True, desc="precomputing maximal duals & edge combos"):
         compute_maximal_pl_duals(g)
