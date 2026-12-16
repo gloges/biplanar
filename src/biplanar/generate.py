@@ -130,25 +130,30 @@ def _is_reduced(
 ) -> bool:
     """Return whether the partially labeled graph `g` is reduced.
 
-    A node is considered labeld when it has a `name` node attribute;
-    otherwise, it is considered unlabeled.
+    A node is labeled when it has a `name` node attribute and unlabeled otherwise.
 
-    `g` is *not* reduced if any of the following conditions is met:
+    `g` is *not* reduced if either of the following holds:
 
-    - An unlabeled node has degree `≤ 2`.
-    - A pair of neighbors of an unlabeled, degree-3 node are joined by an edge.
-    - A connected component has only unlabeled nodes.
-    - Removing a node results in a connected component with only unlabeled nodes.
+    - It fails a structural reduction condition:
+        - An unlabeled node has degree at most 2.
+        - Neighbors of an unlabeled degree-3 node are adjacent.
+        - A connected component contains only unlabeled nodes.
+        - Removing a node leaves an entirely unlabeled connected component.
+    - The unlabeled nodes are not in canonical orbit order. Within each automorphism
+    orbit of the subgraph induced by the unlabeled nodes, nodes are ordered by
+    degree, then by the sorted neighbor sets excluding the paired orbit neighbor.
 
-    If `g` is not reduced then there is another graph with fewer unlabeled nodes or fewer edges
-    that is equivalent to `g` (has the same set of *pl*-dual graphs).
-    The converse is not necessarily true; if this function returns `True` there still
-    may be a "simpler" graph equivalent to `g`.
+    The structural conditions imply that an equivalent graph with fewer unlabeled
+    nodes or fewer edges exists. The orbit-canonicalization condition instead
+    eliminates equivalent relabelings under automorphisms of the unlabeled subgraph.
 
     Parameters
     ----------
-    g : nx.Graph
+    g : nx.Graph[int]
         A partially labeled graph.
+    node_orbits : Collection[Collection[int]]
+        Pre-computed orbits of the unlabeled nodes under automorphism
+        of the subgraph induced by the unlabeled nodes.
     name : str, optional (default="group")
         Attribute name used to distinguish between labeled and unlabeled nodes.
 
@@ -207,7 +212,7 @@ def unique_partially_labeled_graphs(
     Parameters
     ----------
     node_labels : Iterable[str]
-        Labels for the nodes `0` through `n_labeled - 1``.
+        Labels for the nodes `0` through `n_labeled - 1`.
     n_unlabeled_max : int
         Maximum number of unlabeled nodes to include.
     name : str, optional (default="group")
