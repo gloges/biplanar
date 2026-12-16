@@ -54,10 +54,10 @@ def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
 
 
 def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
-    """Return one representative of each isomorphism class of planar simple graphs with `n` nodes.
+    """Return all planar simple graphs on `n` nodes, up to isomorphism.
 
-    The representatives are selected from `networkx.graph_atlas_g()`, which contains graphs
-    with at most seven nodes. There, this function supports `n` up to 7.
+    The representatives of the isomorphism classes are selected from `networkx.graph_atlas_g()`,
+    which contains graphs with up to seven nodes. Therefore this function only supports `n ≤ 7`.
 
     The number of such graphs is OEIS sequence [A005470](https://oeis.org/A005470).
 
@@ -83,15 +83,48 @@ def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
     """
     if n > 7:
         raise ValueError("n > 7")
-    graphs = []
-    for g in nx.graph_atlas_g():
-        if g.number_of_nodes() < n:
-            continue
-        if g.number_of_nodes() > n:
-            break
-        if nx.is_planar(g):
-            graphs.append(g)
-    return graphs
+    return [
+        g
+        for g in nx.graph_atlas_g()
+        if g.number_of_nodes() == n and nx.is_planar(g)
+    ]
+
+
+def unlabeled_planar_graphs_planar_complement(n: int) -> list[nx.Graph[int]]:
+    """Return all planar simple graphs on `n` nodes with a planar complement, up to isomorphism.
+
+    The representatives of the isomorphism classes are selected from `networkx.graph_atlas_g()`,
+    which contains graphs with up to seven nodes. Therefore this function only supports `n ≤ 7`.
+
+    The number of such graphs is OEIS sequence [A391132](https://oeis.org/A391132).
+
+    Parameters
+    ----------
+    n : int
+        Number of nodes.
+
+    Returns
+    -------
+    list[nx.Graph[int]]
+        Planar graphs with integer nodes `0` through `n-1` and planar complement.
+
+    Raises
+    ------
+    ValueError
+        If `n > 7`.
+
+    Examples
+    --------
+    >>> [len(unlabeled_planar_graphs_planar_complement(n)) for n in range(8)]
+    [1, 1, 2, 4, 11, 32, 128, 600]
+    """
+    if n > 7:
+        raise ValueError("n > 7")
+    return [
+        g
+        for g in nx.graph_atlas_g()
+        if g.number_of_nodes() == n and nx.is_planar(g) and nx.is_planar(nx.complement(g))
+    ]
 
 
 def automorphism_orbits[T](g: nx.Graph[T]) -> set[frozenset[T]]:
