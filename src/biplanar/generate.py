@@ -6,6 +6,7 @@ from itertools import combinations, product
 from random import shuffle
 from tqdm import tqdm
 import networkx as nx
+from networkx.algorithms.isomorphism import GraphMatcher
 from .partial_order import (
     compute_maximal_labeled_edge_combos,
     compute_maximal_pl_duals,
@@ -91,6 +92,35 @@ def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
         if nx.is_planar(g):
             graphs.append(g)
     return graphs
+
+
+def automorphism_orbits[T](g: nx.Graph[T]) -> set[frozenset[T]]:
+    """Return the sets of nodes which are related by automorphisms of `g`.
+
+    Parameters
+    ----------
+    g : nx.Graph[T]
+
+    Returns
+    -------
+    set[frozenset[T]]
+        The node orbits under the automorphism group of `g`.
+
+    Examples
+    --------
+    >>> g = nx.disjoint_union(nx.complete_graph(4), nx.path_graph(5))
+    >>> for orbit in automorphism_orbits(g):
+    ...     print(sorted(orbit))
+    [6]
+    [0, 1, 2, 3]
+    [4, 8]
+    [5, 7]
+    """
+    orbit = {n: {n} for n in g}
+    for isomorphism in GraphMatcher(g, g).isomorphisms_iter():
+        for n, image in isomorphism.items():
+            orbit[n].add(image)
+    return {frozenset(orb) for orb in orbit.values()}
 
 
 def _is_reduced(g: nx.Graph, name: str = "group") -> bool:
