@@ -346,7 +346,7 @@ def complete_labeled_bigraphs(m: int, n: int, group_m: str, group_n: str) -> lis
         Numbers of nodes in each group.
     group_m, group_n : str
         Labels assigned to the first and second node subsets.
-        Each musc be a single printable ASCII character.
+        Each must be a single printable ASCII character.
 
     Returns
     -------
@@ -358,7 +358,8 @@ def complete_labeled_bigraphs(m: int, n: int, group_m: str, group_n: str) -> lis
     Raises
     ------
     ValueError
-        If either `m` or `n` is not positive.
+        If either `m` or `n` is not positive, if `group_m == group_n` or if either `group_m`
+        or `group_n` is not a single printable ASCII character.
 
     Notes
     -----
@@ -366,6 +367,11 @@ def complete_labeled_bigraphs(m: int, n: int, group_m: str, group_n: str) -> lis
     """
     if m <= 0 or n <= 0:
         raise ValueError(f"(m, n) = ({m}, {n}) are not both positive")
+    if group_m == group_n:
+        raise ValueError(f"group_m = group_n = {group_m} are not distinct")
+    for gr in (group_m, group_n):
+        if len(gr) != 1 or not gr.isascii() or not gr.isprintable():
+            raise ValueError(f"the group label {gr} is not a single printable ASCII character")
     if 9 <= m + n:
         # K9 is not biplanar
         return []
