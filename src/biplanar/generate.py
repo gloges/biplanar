@@ -2,16 +2,30 @@
 
 from __future__ import annotations
 from collections.abc import Collection, Iterable
-from itertools import combinations, product
+from itertools import chain, combinations, product
 from random import shuffle
-from tqdm import tqdm
+from typing import Any
 import networkx as nx
 from networkx.algorithms.isomorphism import GraphMatcher
+from tqdm import tqdm
+from .bigraph import BiGraph
 from .partial_order import (
     compute_maximal_labeled_edge_combos,
     compute_maximal_pl_duals,
     unique_elements
 )
+
+
+def powerset[T](iterable: Iterable[T], /) -> chain[tuple[T, ...]]:
+    """Return all subsets.
+
+    Examples
+    --------
+    >>> list(powerset([1, 2, 3]))
+    [(), (1,), (2,), (3,), (1, 2), (1, 3), (2, 3), (1, 2, 3)]
+    """
+    s = list(iterable)
+    return chain.from_iterable(combinations(s, r) for r in range(len(s) + 1))
 
 
 def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
@@ -54,10 +68,10 @@ def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
 
 
 def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
-    """Return one representative of each isomorphism class of planar simple graphs with `n` nodes.
+    """Return all planar simple graphs on `n` nodes, up to isomorphism.
 
-    The representatives are selected from `networkx.graph_atlas_g()`, which contains graphs
-    with at most seven nodes. There, this function supports `n` up to 7.
+    The representatives of the isomorphism classes are selected from `networkx.graph_atlas_g()`,
+    which contains graphs with up to seven nodes. Therefore this function only supports `n ≤ 7`.
 
     The number of such graphs is OEIS sequence [A005470](https://oeis.org/A005470).
 
@@ -83,15 +97,11 @@ def unlabeled_planar_graphs(n: int) -> list[nx.Graph[int]]:
     """
     if n > 7:
         raise ValueError("n > 7")
-    graphs = []
-    for g in nx.graph_atlas_g():
-        if g.number_of_nodes() < n:
-            continue
-        if g.number_of_nodes() > n:
-            break
-        if nx.is_planar(g):
-            graphs.append(g)
-    return graphs
+    return [
+        g
+        for g in nx.graph_atlas_g()
+        if g.number_of_nodes() == n and nx.is_planar(g)
+    ]
 
 
 def automorphism_orbits[T](g: nx.Graph[T]) -> set[frozenset[T]]:
@@ -196,7 +206,7 @@ def _is_reduced(
 
 
 # pylint: disable=R0914:too-many-locals
-def unique_partially_labeled_graphs(
+def partially_labeled_graphs(
     node_labels: Iterable[str],
     n_unlabeled_max: int,
     name: str = "group"
@@ -231,11 +241,11 @@ def unique_partially_labeled_graphs(
 
     Examples
     --------
-    >>> [len(unique_partially_labeled_graphs("A", k)) for k in range(5)]
+    >>> [len(partially_labeled_graphs("A", k)) for k in range(5)]
     [1, 1, 1, 1, 1]
-    >>> [len(unique_partially_labeled_graphs("AA", k)) for k in range(5)]
+    >>> [len(partially_labeled_graphs("AA", k)) for k in range(5)]
     [2, 2, 2, 3, 3]
-    >>> [len(unique_partially_labeled_graphs("AAA", k)) for k in range(4)]
+    >>> [len(partially_labeled_graphs("AAA", k)) for k in range(4)]
     [8, 9, 17, 29]
     """
     node_labels = list(node_labels)
@@ -284,3 +294,169 @@ def unique_partially_labeled_graphs(
         compute_maximal_labeled_edge_combos(g)
 
     return unique_elements(graphs, name, progress=True)
+
+
+def unlabeled_planar_complement_graphs(n: int) -> list[nx.Graph[int]]:
+    """Return all planar simple graphs on `n` nodes with a planar complement, up to isomorphism.
+
+    The representatives of the isomorphism classes are selected from `networkx.graph_atlas_g()`,
+    which contains graphs with up to seven nodes. Therefore this function only supports `n ≤ 7`.
+
+    The number of such graphs is OEIS sequence [A391132](https://oeis.org/A391132).
+
+    Parameters
+    ----------
+    n : int
+        Number of nodes.
+
+    Returns
+    -------
+    list[nx.Graph[int]]
+        Planar graphs with integer nodes `0` through `n-1` and planar complement.
+
+    Raises
+    ------
+    ValueError
+        If `n > 7`.
+
+    Examples
+    --------
+    >>> [len(unlabeled_planar_complement_graphs(n)) for n in range(8)]
+    [1, 1, 2, 4, 11, 32, 128, 600]
+    """
+    if n > 7:
+        raise ValueError("n > 7")
+    return [
+        g
+        for g in nx.graph_atlas_g()
+        if g.number_of_nodes() == n and nx.is_planar(g) and nx.is_planar(nx.complement(g))
+    ]
+
+
+def complete_labeled_bigraphs(m: int, n: int, group_m: str, group_n: str) -> list[BiGraph]:
+    """Return all planar complementary graph pairs with two groups of labeled nodes.
+
+    Each returned `BiGraph` contains two planar graphs on the same `m + n` labeled nodes.
+    Every edge of `Kₘ₊ₙ` occurs in exactly one graph, so the two graphs are complements
+    of each other.
+
+    Parameters
+    ----------
+    m, n : int
+        Numbers of nodes in each group.
+    group_m, group_n : str
+        Labels assigned to the first and second node subsets.
+        Each must be a single printable ASCII character.
+
+    Returns
+    -------
+    list[BiGraph]
+        Bi-graphs with labeled nodes `0` through `m-1` in group `group_m`,
+        labeled nodes `m` through `m+n-1` in group `group_n` and no unlabeled nodes,
+        up to isomorphism preserving group labels.
+
+    Raises
+    ------
+    ValueError
+        If either `m` or `n` is not positive, if `group_m == group_n` or if either `group_m`
+        or `group_n` is not a single printable ASCII character.
+
+    Notes
+    -----
+    Since `K₉` is not biplanar, no bi-graphs are returned when `m + n ≥ 9`.
+
+    Examples
+    --------
+    >>> for bg in complete_labeled_bigraphs(1, 1, 'A', 'B'):
+    ...     bg.print_details()
+    ╭ Labeled nodes 0—1: AB
+    ├ Graph 0 ( A? )
+    │   unlabeled nodes: []
+    │   edges: []
+    ├ Graph 1 ( A_ )
+    │   unlabeled nodes: []
+    ╰   edges: [(0, 1)]
+    >>> for bg in complete_labeled_bigraphs(1, 2, 'A', 'B'):
+    ...     bg.print_details()
+    ╭ Labeled nodes 0—2: ABB
+    ├ Graph 0 ( B? )
+    │   unlabeled nodes: []
+    │   edges: []
+    ├ Graph 1 ( Bw )
+    │   unlabeled nodes: []
+    ╰   edges: [(0, 1), (0, 2), (1, 2)]
+    ╭ Labeled nodes 0—2: ABB
+    ├ Graph 0 ( B_ )
+    │   unlabeled nodes: []
+    │   edges: [(0, 1)]
+    ├ Graph 1 ( BW )
+    │   unlabeled nodes: []
+    ╰   edges: [(0, 2), (1, 2)]
+    ╭ Labeled nodes 0—2: ABB
+    ├ Graph 0 ( Bo )
+    │   unlabeled nodes: []
+    │   edges: [(0, 1), (0, 2)]
+    ├ Graph 1 ( BG )
+    │   unlabeled nodes: []
+    ╰   edges: [(1, 2)]
+    """
+    if m <= 0 or n <= 0:
+        raise ValueError(f"(m, n) = ({m}, {n}) are not both positive")
+    if group_m == group_n:
+        raise ValueError(f"group_m = group_n = {group_m} are not distinct")
+    for gr in (group_m, group_n):
+        if len(gr) != 1 or not gr.isascii() or not gr.isprintable():
+            raise ValueError(f"the group label {gr} is not a single printable ASCII character")
+    if 9 <= m + n:
+        # K9 is not biplanar
+        return []
+
+    group_values = {i: group_m if i < m else group_n for i in range(m + n)}
+
+    def node_match(d1: dict[str, Any], d2: dict[str, Any]):
+        return d1["group"] == d2["group"]
+
+    graphs_m = unlabeled_planar_complement_graphs(m)
+    graphs_n = unlabeled_planar_complement_graphs(n)
+    seed_pairs: list[tuple[nx.Graph[int], nx.Graph[int]]] = []
+    for g_m, g_n in product(graphs_m, graphs_n):
+        if not any(
+            nx.is_isomorphic(g_m, nx.complement(g2_m)) and
+            nx.is_isomorphic(g_n, nx.complement(g2_n))
+            for g2_m, g2_n in seed_pairs
+        ):
+            seed_pairs.append((g_m, g_n))
+
+    inter_edges = list(product(range(m), range(m, m + n)))
+    seed_pair_iter = tqdm(seed_pairs, ascii=True, desc="Found 0 graphs")
+    graphs: list[nx.Graph[int]] = []
+    for g_m, g_n in seed_pair_iter:
+        self_compl = (
+            nx.is_isomorphic(g_m, nx.complement(g_m)) and
+            nx.is_isomorphic(g_n, nx.complement(g_n))
+        )
+        seed_pair_graphs: list[nx.Graph[int]] = []
+        for inter_edge_subset in powerset(inter_edges):
+            g = nx.disjoint_union(g_m, g_n)
+            g.add_edges_from(inter_edge_subset)
+            g_compl = nx.complement(g)
+            if nx.is_planar(g) and nx.is_planar(g_compl):
+                nx.set_node_attributes(g, group_values, "group")
+                nx.set_node_attributes(g_compl, group_values, "group")
+                if not any(
+                    nx.is_isomorphic(g, h, node_match)
+                    or (self_compl and nx.is_isomorphic(g_compl, h, node_match))
+                    for h in seed_pair_graphs
+                ):
+                    seed_pair_graphs.append(g)
+                    seed_pair_iter.set_description(
+                        f"Found {len(graphs) + len(seed_pair_graphs):,} graphs"
+                    )
+        graphs.extend(seed_pair_graphs)
+
+    bigraphs: list[BiGraph] = []
+    for g in graphs:
+        g_compl = nx.complement(g)
+        nx.set_node_attributes(g_compl, group_values, "group")
+        bigraphs.append(BiGraph(g, g_compl))
+    return bigraphs

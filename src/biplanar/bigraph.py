@@ -5,6 +5,7 @@ from collections.abc import Collection, Generator, Iterable, Mapping
 from itertools import permutations, product
 from types import NotImplementedType
 from typing import Any, Self
+from matplotlib import pyplot as plt
 import networkx as nx
 from .partial_order import pl_poset_eq, pl_poset_le, prune
 
@@ -153,6 +154,54 @@ class BiGraph():
         group_bytes = b"".join(gr.encode("ascii") for gr in self.group_labels)
         graph_bytes = sorted([nx.to_graph6_bytes(g, header=False) for g in self._graph])
         return group_bytes + b'\t' + graph_bytes[0].replace(b'\n', b'\t') + graph_bytes[1]
+
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+    #   Printing & drawing
+    # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
+
+    def print_details(self) -> None:
+        """Print information about the bi-graph."""
+        try:
+            # Accessing the common group labels requires valid structure
+            labels = self.group_labels
+            print(f"╭ Labeled nodes 0—{len(labels)-1}:", ''.join(labels))
+            print(f"├ Graph 0 ( {nx.to_graph6_bytes(self._graph[0], header=False)[:-1].decode()} )")
+            print("│   unlabeled nodes:", [n for n in self._graph[0] if n >= len(labels)])
+            print("│   edges:", self._graph[0].edges)
+            print(f"├ Graph 1 ( {nx.to_graph6_bytes(self._graph[1], header=False)[:-1].decode()} )")
+            print("│   unlabeled nodes:", [n for n in self._graph[1] if n >= len(labels)])
+            print("╰   edges:", self._graph[1].edges)
+
+        except ValueError:
+            # Invalid structure: print out more detailed info
+            labeled_0 = nx.get_node_attributes(self._graph[0], "group")
+            labeled_1 = nx.get_node_attributes(self._graph[1], "group")
+
+            print("╭ Invalid structure!")
+            print("├ Graph 0")
+            print("│   labeled nodes:", labeled_0)
+            print("│   unlabeled nodes:", [n for n in self._graph[0] if n not in labeled_0])
+            print("│   edges:", self._graph[0].edges)
+            print("│   planar:", nx.is_planar(self._graph[0]))
+            print("├ Graph 1")
+            print("│   labeled nodes:", labeled_1)
+            print("│   unlabeled nodes:", [n for n in self._graph[1] if n not in labeled_1])
+            print("│   edges:", self._graph[1].edges)
+            print("╰   planar:", nx.is_planar(self._graph[1]))
+
+    def draw(self) -> None:
+        """Draw the two planar graphs side-by-side, coloring nodes by group."""
+        cmap: dict = {gr: f"C{i}" for i, gr in enumerate(sorted(set(self.group_labels)))}
+        cmap[None] = "0.5"
+        _, axes = plt.subplots(1, 2, figsize=(8, 4))
+        for g, ax in zip(self._graph, axes):
+            nx.draw_planar(
+                g,
+                ax=ax,
+                with_labels=True,
+                node_color=[cmap[g.nodes[n].get("group")] for n in g]
+            )
+        plt.show()
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
     #   Group labels
