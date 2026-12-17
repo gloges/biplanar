@@ -364,6 +364,41 @@ def complete_labeled_bigraphs(m: int, n: int, group_m: str, group_n: str) -> lis
     Notes
     -----
     Since `K₉` is not biplanar, no bi-graphs are returned when `m + n ≥ 9`.
+
+    Examples
+    --------
+    >>> for bg in complete_labeled_bigraphs(1, 1, 'A', 'B'):
+    ...     bg.print_details()
+    ╭ Labeled nodes 0—1: AB
+    ├ Graph 0 ( A? )
+    │   unlabeled nodes: []
+    │   edges: []
+    ├ Graph 1 ( A_ )
+    │   unlabeled nodes: []
+    ╰   edges: [(0, 1)]
+    >>> for bg in complete_labeled_bigraphs(1, 2, 'A', 'B'):
+    ...     bg.print_details()
+    ╭ Labeled nodes 0—2: ABB
+    ├ Graph 0 ( B? )
+    │   unlabeled nodes: []
+    │   edges: []
+    ├ Graph 1 ( Bw )
+    │   unlabeled nodes: []
+    ╰   edges: [(0, 1), (0, 2), (1, 2)]
+    ╭ Labeled nodes 0—2: ABB
+    ├ Graph 0 ( B_ )
+    │   unlabeled nodes: []
+    │   edges: [(0, 1)]
+    ├ Graph 1 ( BW )
+    │   unlabeled nodes: []
+    ╰   edges: [(0, 2), (1, 2)]
+    ╭ Labeled nodes 0—2: ABB
+    ├ Graph 0 ( Bo )
+    │   unlabeled nodes: []
+    │   edges: [(0, 1), (0, 2)]
+    ├ Graph 1 ( BG )
+    │   unlabeled nodes: []
+    ╰   edges: [(1, 2)]
     """
     if m <= 0 or n <= 0:
         raise ValueError(f"(m, n) = ({m}, {n}) are not both positive")
