@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 from collections.abc import Collection, Iterable
-from itertools import combinations, product
+from itertools import chain, combinations, product
 from random import shuffle
 from tqdm import tqdm
 import networkx as nx
@@ -12,6 +12,18 @@ from .partial_order import (
     compute_maximal_pl_duals,
     unique_elements
 )
+
+
+def powerset[T](iterable: Iterable[T], /) -> chain[tuple[T, ...]]:
+    """Return all subsets.
+
+    Examples
+    --------
+    >>> list(powerset([1, 2, 3]))
+    [(), (1,), (2,), (3,), (1, 2), (1, 3), (2, 3), (1, 2, 3)]
+    """
+    s = list(iterable)
+    return chain.from_iterable(combinations(s, r) for r in range(len(s) + 1))
 
 
 def all_planar_graphs(n: int) -> list[nx.Graph[int]]:
