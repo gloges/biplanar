@@ -206,7 +206,7 @@ def _is_reduced(
 
 
 # pylint: disable=R0914:too-many-locals
-def unique_partially_labeled_graphs(
+def partially_labeled_graphs(
     node_labels: Iterable[str],
     n_unlabeled_max: int,
     name: str = "group"
@@ -241,11 +241,11 @@ def unique_partially_labeled_graphs(
 
     Examples
     --------
-    >>> [len(unique_partially_labeled_graphs("A", k)) for k in range(5)]
+    >>> [len(partially_labeled_graphs("A", k)) for k in range(5)]
     [1, 1, 1, 1, 1]
-    >>> [len(unique_partially_labeled_graphs("AA", k)) for k in range(5)]
+    >>> [len(partially_labeled_graphs("AA", k)) for k in range(5)]
     [2, 2, 2, 3, 3]
-    >>> [len(unique_partially_labeled_graphs("AAA", k)) for k in range(4)]
+    >>> [len(partially_labeled_graphs("AAA", k)) for k in range(4)]
     [8, 9, 17, 29]
     """
     node_labels = list(node_labels)
