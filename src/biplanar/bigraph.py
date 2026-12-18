@@ -10,6 +10,13 @@ import networkx as nx
 from .partial_order import pl_poset_eq, pl_poset_le, prune
 
 
+def check_group_labels(groups: Iterable[str], /) -> None:
+    """Validate that the group labels are single printable ASCII characters"""
+    for gr in list(groups):
+        if len(gr) != 1 or not gr.isascii() or not gr.isprintable():
+            raise ValueError(f"the group label {gr} is not a single printable ASCII character")
+
+
 class BiGraph():
     """An unordered pair of partially labeled planar graphs with identical labeled nodes.
     """
@@ -233,23 +240,30 @@ class BiGraph():
         groups = nx.get_node_attributes(self._graph[0], "group")  # keys are 0,1,...,k-1
         return tuple(groups[k] for k in range(len(groups)))
 
-    def set_group_labels(self, values: Mapping[int, Any]) -> None:
+    def set_group_labels(self, groups: Mapping[int, str], /) -> None:
         """Set node `"group"` attributes in both graphs.
 
         Parameters
         ----------
-        values: Mapping[int, Any]
+        groups: Mapping[int, str]
             Mapping from node to group labels.
+            Each label must be a single printable ASCII character.
+
+        Raises
+        ------
+        ValueError
+            If any of the group labels is not a single printable ASCII character.
 
         Notes
         -----
-        This method may result in the bi-graph having invalid structure.
-        For example, if a group label is set for an unlabeled node that appears in only one
-        of the two graphs or by setting group labels in such a way that the labeled nodes
-        are not `{0, 1, ..., k-1}`.
+        Setting or removing labels can invalidate the bi-graph structure.
+        In particular, labeled nodes must be exactly `0` through `k-1` in both graphs,
+        and the two graphs must have matching labels.
         """
+        groups = dict(groups)
+        check_group_labels(groups.values())
         for g in self._graph:
-            nx.set_node_attributes(g, values, "group")
+            nx.set_node_attributes(g, groups, "group")
 
     def remove_group_labels(self, nbunch: Collection[int] | None = None) -> None:
         """Remove node `"group"` attributes from nodes in the two graphs.
@@ -262,8 +276,9 @@ class BiGraph():
 
         Notes
         -----
-        This method may result in the bi-graph having invalid structure. For example,
-        by removing group labels in such a way that the labeled nodes are not `{0, 1, ..., k-1}`.
+        Setting or removing labels can invalidate the bi-graph structure.
+        In particular, labeled nodes must be exactly `0` through `k-1` in both graphs,
+        and the two graphs must have matching labels.
         """
         for g in self._graph:
             nx.remove_node_attributes(g, "group", nbunch=nbunch)
@@ -337,7 +352,7 @@ class BiGraph():
         Parameters
         ----------
         groups: iterable
-            Group labels for the new labeled nodes.
+            An iterable of printable ASCII characters, one for each new labeled node.
 
         Raises
         ------
