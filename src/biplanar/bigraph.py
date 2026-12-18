@@ -302,10 +302,19 @@ class BiGraph():
     #   Graph operations
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
+    def reindex_unlabeled(self) -> None:
+        """Reindex unlabeled nodes to a consecutive sequence after the largest labeled node."""
+        for g in self._graph:
+            labeled = [n for n in g if "group" in g.nodes[n]]
+            unlabeled = sorted([n for n in g if "group" not in g.nodes[n]])
+            mapping = {n: i for i, n in enumerate(unlabeled, start=max(labeled) + 1)}
+            nx.relabel_nodes(g, mapping, copy=False)
+
     def prune(self) -> None:
         """Prune both partially labeled graphs using :func:`prune`."""
         for g in self._graph:
             prune(g)
+        self.reindex_unlabeled()
 
     def add_labeled_nodes(self, groups: Iterable[Any]) -> None:
         """Add one labeled node to each graph for each value in `groups`.
