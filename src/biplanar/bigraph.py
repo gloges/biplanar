@@ -268,6 +268,17 @@ class BiGraph():
         for g in self._graph:
             nx.remove_node_attributes(g, "group", nbunch=nbunch)
 
+    @property
+    def labeled_nodes(self) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        """The labeled nodes in each graph.
+
+        If the bi-graph is valid, both tuples are the same sequence: `0, 1, ..., k-1` for some `k`.
+        """
+        return (
+            tuple(sorted(n for n in self._graph[0] if "group" in self._graph[0].nodes[n])),
+            tuple(sorted(n for n in self._graph[1] if "group" in self._graph[1].nodes[n]))
+        )
+
     def labeled_node_permutations(self) -> Generator[dict[int, int]]:
         """Yield all permutations of the labeled node indices that preserve group labels.
 
@@ -304,10 +315,10 @@ class BiGraph():
 
     def reindex_unlabeled(self) -> None:
         """Reindex unlabeled nodes to a consecutive sequence after the largest labeled node."""
-        for g in self._graph:
-            labeled = [n for n in g if "group" in g.nodes[n]]
-            unlabeled = sorted([n for n in g if "group" not in g.nodes[n]])
-            mapping = {n: i for i, n in enumerate(unlabeled, start=max(labeled) + 1)}
+        for g, labeled in zip(self._graph, self.labeled_nodes):
+            start = max(labeled, default=-1) + 1
+            unlabeled = sorted(set(g).difference(labeled))
+            mapping = {n: i for i, n in enumerate(unlabeled, start=start)}
             nx.relabel_nodes(g, mapping, copy=False)
 
     def prune(self) -> None:
@@ -376,7 +387,8 @@ class BiGraph():
             If the bi-graph does not have valid structure
             or if `u` and `v` are not both labeled nodes.
         """
-        if not {u, v} <= set(range(len(self.group_labels))):
+        num_labeled = len(self.group_labels)
+        if not 0 <= u < num_labeled or not 0 <= v < num_labeled:
             raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
         return any(g.has_edge(u, v) for g in self._graph)
 
