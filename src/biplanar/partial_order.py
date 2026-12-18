@@ -506,19 +506,27 @@ def prune(g: nx.Graph, name: str = "group") -> None:
             if all(name not in g.nodes[n] for n in cc) and nx.is_planar(nx.subgraph(g, cc | {n})):
                 g.remove_nodes_from(cc)
 
-    # (Iteratively) remove degree-1 and smooth degree-2 unlabeled nodes
-    queue = {n for n in g if name not in g.nodes[n]}
-    while queue:
-        n = queue.pop()
-        if g.degree[n] == 1:
-            nbr = list(g.neighbors(n))[0]
-            if name not in g.nodes[nbr]:
-                queue.add(nbr)
-            g.remove_node(n)
-        elif g.degree[n] == 2:
-            nbr1, nbr2 = g.neighbors(n)
-            g.add_edge(nbr1, nbr2)
-            g.remove_node(n)
+    # (Iteratively) remove degree-1, smooth degree-2 unlabeled nodes,
+    # and remove edges between neighbors of degree-3 unlabeled nodes
+    changed = True
+    while changed:
+        changed = False
+        for n in list(g.nodes):
+            if name in g.nodes[n]:
+                continue
+            if g.degree[n] == 1:
+                g.remove_node(n)
+                changed = True
+            elif g.degree[n] == 2:
+                nbr1, nbr2 = g.neighbors(n)
+                g.add_edge(nbr1, nbr2)
+                g.remove_node(n)
+                changed = True
+            elif g.degree[n] == 3:
+                for nbr1, nbr2 in combinations(g.neighbors(n), 2):
+                    if g.has_edge(nbr1, nbr2):
+                        g.remove_edge(nbr1, nbr2)
+                        changed = True
 
 
 def unique_elements[T](
