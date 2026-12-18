@@ -4,14 +4,37 @@ from __future__ import annotations
 from collections.abc import Collection, Generator, Iterable, Mapping
 from itertools import permutations, product
 from types import NotImplementedType
-from typing import Any, Self
+from typing import Self
 from matplotlib import pyplot as plt
 import networkx as nx
 from .partial_order import pl_poset_eq, pl_poset_le, prune
 
 
+def check_group_labels(groups: Iterable[str], /) -> None:
+    """Validate that the group labels are single printable ASCII characters.
+
+    Returns silently if the group labels are valid.
+
+    Parameters
+    ----------
+    groups : Iterable[str]
+        Iterable of group labels.
+
+    Raises
+    ------
+    ValueError
+        If any element of `groups` is not a single printable ASCII character.
+    """
+    for gr in list(groups):
+        if len(gr) != 1 or not gr.isascii() or not gr.isprintable():
+            raise ValueError(f"the group label {gr} is not a single printable ASCII character")
+
+
 class BiGraph():
     """An unordered pair of partially labeled planar graphs with identical labeled nodes.
+
+    Both graphs use the `"group"` attribute for labels and valid bi-graphs have matching labeled
+    nodes and labels.
     """
 
     _graph: tuple[nx.Graph[int], nx.Graph[int]]
@@ -77,15 +100,20 @@ class BiGraph():
     def check_structure(self) -> None:
         """Validate the structure of this bi-graph.
 
-        Raises `ValueError` if any of the following conditions is not met:
+        Returns silently if the structure is valid.
 
-        - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
-        The two graphs need not have the same numbers of nodes.
-        - In each graph, if a node has a `"group"` attribute its value
-        is a single printable ASCII character.
-        - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
-        - The two graphs have the same labeled nodes and matching group labels.
-        - Each graph is planar.
+        Raises
+        ------
+        ValueError
+            If any of the following conditions is not met:
+
+            - For each graph the nodes are `{0, 1, ..., n-1}` for some `n`.
+            The two graphs need not have the same numbers of nodes.
+            - In each graph, if a node has a `"group"` attribute its value
+            is a single printable ASCII character.
+            - In each graph, nodes with a `"group"` attribute have indices `0` through `k-1`.
+            - The two graphs have the same labeled nodes and matching group labels.
+            - Each graph is planar.
         """
         for i, g in enumerate(self._graph):
             if set(g.nodes) != set(range(g.number_of_nodes())):
@@ -121,7 +149,7 @@ class BiGraph():
                 raise ValueError(f"graph {i} is not planar")
 
     def to_tsv_bytes(self) -> bytes:
-        """Return an encoding of the bi-graph.
+        """Return an encoding of this bi-graph.
 
         The encoding contains three fields, separated by tabs and ending with a newline:
         the group labels concatenated in node order, followed by the headerless graph6
@@ -131,6 +159,11 @@ class BiGraph():
         -------
         bytes
             The encoding.
+
+        Raises
+        ------
+        ValueError
+            If this bi-graph does not have valid structure.
 
         See Also
         --------
@@ -160,16 +193,30 @@ class BiGraph():
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
     def print_details(self) -> None:
-        """Print information about the bi-graph."""
+        """Print a compact summary for a valid bi-graph,
+        or more detailed diagnostics when its structure is invalid.
+        """
         try:
             # Accessing the common group labels requires valid structure
             labels = self.group_labels
+            num_unlabeled_0 = self._graph[0].number_of_nodes() - len(labels)
+            num_unlabeled_1 = self._graph[1].number_of_nodes() - len(labels)
             print(f"╭ Labeled nodes 0—{len(labels)-1}:", ''.join(labels))
             print(f"├ Graph 0 ( {nx.to_graph6_bytes(self._graph[0], header=False)[:-1].decode()} )")
-            print("│   unlabeled nodes:", [n for n in self._graph[0] if n >= len(labels)])
+            if not num_unlabeled_0:
+                print("│   unlabeled nodes: None")
+            elif num_unlabeled_0 == 1:
+                print(f"│   unlabeled node: {len(labels)}")
+            else:
+                print(f"│   unlabeled nodes: {len(labels)}—{len(labels) + num_unlabeled_0 - 1}")
             print("│   edges:", self._graph[0].edges)
             print(f"├ Graph 1 ( {nx.to_graph6_bytes(self._graph[1], header=False)[:-1].decode()} )")
-            print("│   unlabeled nodes:", [n for n in self._graph[1] if n >= len(labels)])
+            if not num_unlabeled_1:
+                print("│   unlabeled nodes: None")
+            elif num_unlabeled_1 == 1:
+                print(f"│   unlabeled node: {len(labels)}")
+            else:
+                print(f"│   unlabeled nodes: {len(labels)}—{len(labels) + num_unlabeled_1 - 1}")
             print("╰   edges:", self._graph[1].edges)
 
         except ValueError:
@@ -190,8 +237,14 @@ class BiGraph():
             print("╰   planar:", nx.is_planar(self._graph[1]))
 
     def draw(self) -> None:
-        """Draw the two planar graphs side-by-side, coloring nodes by group."""
-        cmap: dict = {gr: f"C{i}" for i, gr in enumerate(sorted(set(self.group_labels)))}
+        """Draw the two planar graphs side-by-side,
+        coloring nodes by group and unlabeled nodes in gray.
+        """
+        all_group_labels = set().union(
+            nx.get_node_attributes(self._graph[0], "group").values(),
+            nx.get_node_attributes(self._graph[1], "group").values()
+        )
+        cmap: dict = {gr: f"C{i}" for i, gr in enumerate(sorted(all_group_labels))}
         cmap[None] = "0.5"
         _, axes = plt.subplots(1, 2, figsize=(8, 4))
         for g, ax in zip(self._graph, axes):
@@ -209,31 +262,43 @@ class BiGraph():
 
     @property
     def group_labels(self) -> tuple[str]:
-        """The node `"group"` labels common to both graphs.
+        """The tuple of `"group"` labels for the labeled nodes, in node-index order.
 
-        The bi-graph must be valid in order for the group labels to be unambiguous.
+        This bi-graph must have valid structure in order for the group labels to be unambiguous.
+
+        Raises
+        ------
+        ValueError
+            If this bi-graph does not have valid structure.
         """
         self.check_structure()
         groups = nx.get_node_attributes(self._graph[0], "group")  # keys are 0,1,...,k-1
         return tuple(groups[k] for k in range(len(groups)))
 
-    def set_group_labels(self, values: Mapping[int, Any]) -> None:
+    def set_group_labels(self, groups: Mapping[int, str], /) -> None:
         """Set node `"group"` attributes in both graphs.
 
         Parameters
         ----------
-        values: Mapping[int, Any]
+        groups: Mapping[int, str]
             Mapping from node to group labels.
+            Each label must be a single printable ASCII character.
+
+        Raises
+        ------
+        ValueError
+            If any of the group labels is not a single printable ASCII character.
 
         Notes
         -----
-        This method may result in the bi-graph having invalid structure.
-        For example, if a group label is set for an unlabeled node that appears in only one
-        of the two graphs or by setting group labels in such a way that the labeled nodes
-        are not `{0, 1, ..., k-1}`.
+        Setting labels can invalidate this bi-graph's structure.
+        In particular, labeled nodes must be exactly `0` through `k-1` in both graphs,
+        and the two graphs must have matching labels.
         """
+        groups = dict(groups)
+        check_group_labels(groups.values())
         for g in self._graph:
-            nx.set_node_attributes(g, values, "group")
+            nx.set_node_attributes(g, groups, "group")
 
     def remove_group_labels(self, nbunch: Collection[int] | None = None) -> None:
         """Remove node `"group"` attributes from nodes in the two graphs.
@@ -246,11 +311,25 @@ class BiGraph():
 
         Notes
         -----
-        This method may result in the bi-graph having invalid structure. For example,
-        by removing group labels in such a way that the labeled nodes are not `{0, 1, ..., k-1}`.
+        Removing labels can invalidate this bi-graph's structure.
+        In particular, labeled nodes must be exactly `0` through `k-1` in both graphs,
+        and the two graphs must have matching labels.
         """
         for g in self._graph:
             nx.remove_node_attributes(g, "group", nbunch=nbunch)
+
+    @property
+    def labeled_nodes(self) -> tuple[tuple[int, ...], tuple[int, ...]]:
+        """The labeled nodes in each graph.
+
+        This property does not validate the structure of this bi-graph.
+        If this bi-graph *does* have valid structure, both tuples are the same sequence of integers:
+        `0, 1, ..., k-1` for some `k`.
+        """
+        return (
+            tuple(sorted(n for n in self._graph[0] if "group" in self._graph[0].nodes[n])),
+            tuple(sorted(n for n in self._graph[1] if "group" in self._graph[1].nodes[n]))
+        )
 
     def labeled_node_permutations(self) -> Generator[dict[int, int]]:
         """Yield all permutations of the labeled node indices that preserve group labels.
@@ -259,6 +338,11 @@ class BiGraph():
         ------
         dict[int, int]
             A permutation of the labeled nodes.
+
+        Raises
+        ------
+        ValueError
+            If this bi-graph does not have valid structure.
 
         Examples
         --------
@@ -286,12 +370,25 @@ class BiGraph():
     #   Graph operations
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
+    def reindex_unlabeled(self) -> None:
+        """Reindex unlabeled nodes in place to a consecutive sequence
+        immediately after the largest labeled node.
+
+        If there are no labeled nodes then the sequence begins at `0`.
+        """
+        for g, labeled in zip(self._graph, self.labeled_nodes):
+            start = max(labeled, default=-1) + 1
+            unlabeled = sorted(set(g).difference(labeled))
+            mapping = {n: i for i, n in enumerate(unlabeled, start=start)}
+            nx.relabel_nodes(g, mapping, copy=False)
+
     def prune(self) -> None:
-        """Prune both partially labeled graphs using :func:`prune`."""
+        """Prune both partially labeled graphs using :func:`prune` and reindex unlabeled nodes."""
         for g in self._graph:
             prune(g)
+        self.reindex_unlabeled()
 
-    def add_labeled_nodes(self, groups: Iterable[Any]) -> None:
+    def add_labeled_nodes(self, groups: Iterable[str]) -> None:
         """Add one labeled node to each graph for each value in `groups`.
 
         The new nodes are labeled consecutively after the existing labeled nodes.
@@ -300,13 +397,14 @@ class BiGraph():
 
         Parameters
         ----------
-        groups: iterable
-            Group labels for the new labeled nodes.
+        groups: Iterable[str]
+            An iterable of printable ASCII characters, one for each new labeled node.
 
         Raises
         ------
         ValueError
-            If this bi-graph does not have valid structure.
+            If this bi-graph does not have valid structure
+            or if any group label is not a single printable ASCII character.
 
         Examples
         --------
@@ -323,6 +421,7 @@ class BiGraph():
         [(0, 1), (0, 5), (1, 5)]
         """
         groups = list(groups)
+        check_group_labels(groups)
         first_new_labeled = len(self.group_labels)
 
         # Reindex unlabeled nodes (in place) and add in new labeled nodes
@@ -331,6 +430,30 @@ class BiGraph():
             g.add_nodes_from(
                 [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
             )
+
+    def has_edge(self, u: int, v: int) -> bool:
+        """Return whether either graph contains an edge between `u` and `v`.
+
+        Parameters
+        ----------
+        u, v : int
+            Labeled nodes in this bi-graph.
+
+        Returns
+        -------
+        bool
+            `True` if the edge occurs in either graph; otherwise `False`.
+
+        Raises
+        ------
+        ValueError
+            If this bi-graph does not have valid structure
+            or if `u` and `v` are not both labeled nodes.
+        """
+        num_labeled = len(self.group_labels)
+        if not 0 <= u < num_labeled or not 0 <= v < num_labeled:
+            raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
+        return any(g.has_edge(u, v) for g in self._graph)
 
     def add_edge(self, u: int, v: int) -> list[Self]:
         """Return copies of this bi-graph with an edge added between `u` and `v`.
@@ -343,7 +466,7 @@ class BiGraph():
         Parameters
         ----------
         u, v : int
-            Two labeled nodes in the bi-graph.
+            Two labeled nodes in this bi-graph.
 
         Returns
         -------
@@ -355,7 +478,7 @@ class BiGraph():
         Raises
         ------
         ValueError
-            If the bi-graph does not have valid structure,
+            If this bi-graph does not have valid structure,
             if `u == v` or if `u` and `v` are not labeled nodes.
 
         Examples
@@ -386,10 +509,8 @@ class BiGraph():
         """
         if u == v:
             raise ValueError(f"u = v = {u!r} are not distinct")
-        if not {u, v} <= set(range(len(self.group_labels))):
-            raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
 
-        if any(g.has_edge(u, v) for g in self._graph):
+        if self.has_edge(u, v):
             return [self.copy()]
 
         results = []

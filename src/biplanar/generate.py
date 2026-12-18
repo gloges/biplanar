@@ -371,33 +371,33 @@ def complete_labeled_bigraphs(m: int, n: int, group_m: str, group_n: str) -> lis
     ...     bg.print_details()
     ╭ Labeled nodes 0—1: AB
     ├ Graph 0 ( A? )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     │   edges: []
     ├ Graph 1 ( A_ )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     ╰   edges: [(0, 1)]
     >>> for bg in complete_labeled_bigraphs(1, 2, 'A', 'B'):
     ...     bg.print_details()
     ╭ Labeled nodes 0—2: ABB
     ├ Graph 0 ( B? )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     │   edges: []
     ├ Graph 1 ( Bw )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     ╰   edges: [(0, 1), (0, 2), (1, 2)]
     ╭ Labeled nodes 0—2: ABB
     ├ Graph 0 ( B_ )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     │   edges: [(0, 1)]
     ├ Graph 1 ( BW )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     ╰   edges: [(0, 2), (1, 2)]
     ╭ Labeled nodes 0—2: ABB
     ├ Graph 0 ( Bo )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     │   edges: [(0, 1), (0, 2)]
     ├ Graph 1 ( BG )
-    │   unlabeled nodes: []
+    │   unlabeled nodes: None
     ╰   edges: [(1, 2)]
     """
     if m <= 0 or n <= 0:
