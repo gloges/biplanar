@@ -164,12 +164,24 @@ class BiGraph():
         try:
             # Accessing the common group labels requires valid structure
             labels = self.group_labels
+            num_unlabeled_0 = self._graph[0].number_of_nodes() - len(labels)
+            num_unlabeled_1 = self._graph[1].number_of_nodes() - len(labels)
             print(f"╭ Labeled nodes 0—{len(labels)-1}:", ''.join(labels))
             print(f"├ Graph 0 ( {nx.to_graph6_bytes(self._graph[0], header=False)[:-1].decode()} )")
-            print("│   unlabeled nodes:", [n for n in self._graph[0] if n >= len(labels)])
+            if not num_unlabeled_0:
+                print("│   unlabeled nodes: None")
+            elif num_unlabeled_0 == 1:
+                print(f"│   unlabeled node: {len(labels)}")
+            else:
+                print(f"│   unlabeled nodes: {len(labels)}—{len(labels) + num_unlabeled_0 - 1}")
             print("│   edges:", self._graph[0].edges)
             print(f"├ Graph 1 ( {nx.to_graph6_bytes(self._graph[1], header=False)[:-1].decode()} )")
-            print("│   unlabeled nodes:", [n for n in self._graph[1] if n >= len(labels)])
+            if not num_unlabeled_1:
+                print("│   unlabeled nodes: None")
+            elif num_unlabeled_1 == 1:
+                print(f"│   unlabeled node: {len(labels)}")
+            else:
+                print(f"│   unlabeled nodes: {len(labels)}—{len(labels) + num_unlabeled_1 - 1}")
             print("╰   edges:", self._graph[1].edges)
 
         except ValueError:
