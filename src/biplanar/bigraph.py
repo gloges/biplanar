@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections.abc import Collection, Generator, Iterable, Mapping
 from itertools import permutations, product
 from types import NotImplementedType
-from typing import Any, Self
+from typing import Self
 from matplotlib import pyplot as plt
 import networkx as nx
 from .partial_order import pl_poset_eq, pl_poset_le, prune
@@ -342,7 +342,7 @@ class BiGraph():
             prune(g)
         self.reindex_unlabeled()
 
-    def add_labeled_nodes(self, groups: Iterable[Any]) -> None:
+    def add_labeled_nodes(self, groups: Iterable[str]) -> None:
         """Add one labeled node to each graph for each value in `groups`.
 
         The new nodes are labeled consecutively after the existing labeled nodes.
@@ -351,7 +351,7 @@ class BiGraph():
 
         Parameters
         ----------
-        groups: iterable
+        groups: Iterable[str]
             An iterable of printable ASCII characters, one for each new labeled node.
 
         Raises
@@ -374,6 +374,7 @@ class BiGraph():
         [(0, 1), (0, 5), (1, 5)]
         """
         groups = list(groups)
+        check_group_labels(groups)
         first_new_labeled = len(self.group_labels)
 
         # Reindex unlabeled nodes (in place) and add in new labeled nodes
