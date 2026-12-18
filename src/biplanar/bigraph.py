@@ -203,7 +203,11 @@ class BiGraph():
 
     def draw(self) -> None:
         """Draw the two planar graphs side-by-side, coloring nodes by group."""
-        cmap: dict = {gr: f"C{i}" for i, gr in enumerate(sorted(set(self.group_labels)))}
+        all_group_labels = set().union(
+            nx.get_node_attributes(self._graph[0], "group").values(),
+            nx.get_node_attributes(self._graph[1], "group").values()
+        )
+        cmap: dict = {gr: f"C{i}" for i, gr in enumerate(sorted(all_group_labels))}
         cmap[None] = "0.5"
         _, axes = plt.subplots(1, 2, figsize=(8, 4))
         for g, ax in zip(self._graph, axes):
