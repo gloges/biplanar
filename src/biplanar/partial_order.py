@@ -438,12 +438,14 @@ def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     return pl_poset_le(g, h, name) and pl_poset_le(h, g, name)  # pylint: disable=W1114
 
 
+# pylint: disable=R0912:too-many-branches
 def prune(g: nx.Graph, name: str = "group") -> None:
     """Prune `g` in-place while preserving its set of maximal *pl*-dual graphs.
 
     Removes planar connected components consisting entirely of unlabeled nodes,
-    removes degree-1 unlabeled nodes, and smooths degree-2 unlabeled nodes
-    (replacing each such node with a direct edge between its two neighbors).
+    removes degree-1 unlabeled nodes, smooths degree-2 unlabeled nodes
+    (replacing each such node with a direct edge between its two neighbors),
+    and removes edges between neighbors of degree-3 unlabeled nodes.
 
     After calling this function on `g` the unlabeled nodes of `g` necessarily all have degree ≥3.
 
@@ -488,6 +490,12 @@ def prune(g: nx.Graph, name: str = "group") -> None:
     >>> prune(g)
     >>> print(g.nodes, g.edges)
     [0, 2] [(0, 2)]
+
+    >>> g = nx.complete_graph(4)
+    >>> nx.set_node_attributes(g, {1: 'A', 2: 'A', 3: 'B'}, "group")
+    >>> prune(g)
+    >>> print(g.edges)
+    [(0, 1), (0, 2), (0, 3)]
     """
     # Remove connected components which are entirely unlabeled and planar
     for cc in list(nx.connected_components(g)):
