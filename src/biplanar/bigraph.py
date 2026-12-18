@@ -348,6 +348,29 @@ class BiGraph():
                 [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
             )
 
+    def has_edge(self, u: int, v: int) -> bool:
+        """Return whether either graph contains an edge between `u` and `v`.
+
+        Parameters
+        ----------
+        u, v : int
+            Labeled nodes in this bi-graph.
+
+        Returns
+        -------
+        bool
+            Returns `True` if the `u—v` edge appears in either graph; otherwise, returns `False`.
+
+        Raises
+        ------
+        ValueError
+            If the bi-graph does not have valid structure
+            or if `u` and `v` are not both labeled nodes.
+        """
+        if not {u, v} <= set(range(len(self.group_labels))):
+            raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
+        return any(g.has_edge(u, v) for g in self._graph)
+
     def add_edge(self, u: int, v: int) -> list[Self]:
         """Return copies of this bi-graph with an edge added between `u` and `v`.
 
@@ -402,10 +425,8 @@ class BiGraph():
         """
         if u == v:
             raise ValueError(f"u = v = {u!r} are not distinct")
-        if not {u, v} <= set(range(len(self.group_labels))):
-            raise ValueError(f"u = {u!r} and v = {v!r} are not both labeled nodes in the bi-graph")
 
-        if any(g.has_edge(u, v) for g in self._graph):
+        if self.has_edge(u, v):
             return [self.copy()]
 
         results = []
