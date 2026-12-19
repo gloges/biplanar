@@ -305,7 +305,7 @@ class BiGraph():
 
         Parameters
         ----------
-        nbunch: Collection[int] or None, optional (default=None)
+        nbunch : Collection[int] or None, optional (default=None)
             Remove the `"group"` attribute only from the nodes in this collection.
             If `None`, remove from *all* nodes.
 
@@ -430,6 +430,8 @@ class BiGraph():
             g.add_nodes_from(
                 [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
             )
+            g.graph.pop("duals", None)
+            g.graph.pop("addable-edges", None)
 
     def has_edge(self, u: int, v: int) -> bool:
         """Return whether either graph contains an edge between `u` and `v`.
@@ -537,10 +539,14 @@ class BiGraph():
 
         for node_perm in self.labeled_node_permutations():
             for graphs_ordered in (self._graph, reversed(self._graph)):
-                if all(
-                    pl_poset_le(nx.relabel_nodes(gi, node_perm), gj)
-                    for gi, gj in zip(graphs_ordered, other._graph)
-                ):
+                graphs_relabeled = []
+                for g in graphs_ordered:
+                    g_relabeled = nx.relabel_nodes(g, node_perm)
+                    g_relabeled.graph.pop("duals", None)
+                    g_relabeled.graph.pop("addable-edges", None)
+                    graphs_relabeled.append(g_relabeled)
+
+                if all(pl_poset_le(gi, gj) for gi, gj in zip(graphs_relabeled, other._graph)):
                     return True
 
         return False
@@ -557,10 +563,14 @@ class BiGraph():
 
         for node_perm in self.labeled_node_permutations():
             for graphs_ordered in (self._graph, reversed(self._graph)):
-                if all(
-                    pl_poset_eq(nx.relabel_nodes(gi, node_perm), gj)
-                    for gi, gj in zip(graphs_ordered, other._graph)
-                ):
+                graphs_relabeled = []
+                for g in graphs_ordered:
+                    g_relabeled = nx.relabel_nodes(g, node_perm)
+                    g_relabeled.graph.pop("duals", None)
+                    g_relabeled.graph.pop("addable-edges", None)
+                    graphs_relabeled.append(g_relabeled)
+
+                if all(pl_poset_eq(gi, gj) for gi, gj in zip(graphs_relabeled, other._graph)):
                     return True
 
         return False
