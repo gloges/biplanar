@@ -305,7 +305,7 @@ class BiGraph():
 
         Parameters
         ----------
-        nbunch: Collection[int] or None, optional (default=None)
+        nbunch : Collection[int] or None, optional (default=None)
             Remove the `"group"` attribute only from the nodes in this collection.
             If `None`, remove from *all* nodes.
 
