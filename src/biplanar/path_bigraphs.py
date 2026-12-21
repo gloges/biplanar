@@ -1,7 +1,9 @@
 """Generate and extend path bi-graphs."""
 
 from collections.abc import Iterable, Sequence
+from itertools import product
 from tqdm import tqdm
+import networkx as nx
 from .bigraph import BiGraph
 
 
@@ -42,3 +44,70 @@ def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -
             if isinstance(bigraphs_iter, tqdm):
                 bigraphs_iter.set_description(f"{len(min_els)} minimal elements")
     return min_els
+
+
+# pylint: disable=R0914:too-many-locals
+def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
+    """Return all `P(pqr)` path bi-graphs.
+
+    No attempt is made to remove duplicates or find minimal elements.
+
+    Parameters
+    ----------
+    folder : str
+        Base director containing the path bi-graph data.
+        Data are loaded from `<folder>/length-2/<p><q>.tsv` and `<folder>/length-2/<q><r>.tsv`.
+    p, q, r : int
+        Inflation sizes for the three nodes in the path.
+
+    Returns
+    -------
+    list[BiGraph]
+        `P(pqr)` path bi-graphs formed by composing compatible `P(pq)` and `P(qr)` path bi-graphs.
+    """
+    bgs_a = {}
+    bgs_b = {}
+    for bg in load_path_bigraphs(folder, [p, q]):
+        bg.set_group_labels(dict(enumerate(q * 'M', start=p)))
+        subgraphs = [nx.subgraph(g, range(p, p + q)) for g in bg.graphs]
+        encodings = [nx.to_graph6_bytes(g, header=False)[:-1] for g in subgraphs]
+        for g in bg.graphs:
+            nx.relabel_nodes(g, {p + i: p + r + i for i in range(q)}, copy=False)
+        bgs_a.setdefault(tuple(sorted(encodings)), []).append((bg, encodings))
+    for bg in load_path_bigraphs(folder, [q, r]):
+        bg.set_group_labels(dict(enumerate(q * 'M')))
+        subgraphs = [nx.subgraph(g, range(q)) for g in bg.graphs]
+        encodings = [nx.to_graph6_bytes(g, header=False)[:-1] for g in subgraphs]
+        for g in bg.graphs:
+            nx.relabel_nodes(g, {i: p + r + q + i for i in range(q)}, copy=False)
+            nx.relabel_nodes(g, {q + i: p + i for i in range(r)}, copy=False)
+            nx.relabel_nodes(g, {p + r + q + i: p + r + i for i in range(q)}, copy=False)
+        bgs_b.setdefault(tuple(sorted(encodings)), []).append((bg, encodings))
+
+    print(f"Loaded P({p}{q}) bi-graphs: {sum(len(xx) for xx in bgs_a.values())}")
+    print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}")
+
+    bgs_ab = []
+
+    print(f"Combining by common K{q} subgraph...")
+    for i, key in enumerate(bgs_a):
+        bg_pair_iter = tqdm(
+            product(bgs_a[key], bgs_b[key]),
+            total=len(bgs_a[key]) * len(bgs_b[key]),
+            ascii=True,
+            desc=f"{i+1:4}/{len(bgs_a)}"
+        )
+        for (bg_a, subgraphs_a), (bg_b, subgraphs_b) in bg_pair_iter:
+            for j0, j1 in [(0, 1), (1, 0)]:
+                if subgraphs_a[0] != subgraphs_b[j0] or subgraphs_a[1] != subgraphs_b[j1]:
+                    continue
+                bg_ab = BiGraph(
+                    nx.compose(bg_a.graphs[0], bg_b.graphs[j0]),
+                    nx.compose(bg_a.graphs[1], bg_b.graphs[j1])
+                )
+                if all(nx.is_planar(g) for g in bg_ab.graphs):
+                    bg_ab.remove_group_labels(range(p + r, p + q + r))
+                    bg_ab.prune()
+                    bgs_ab.append(bg_ab)
+
+    return bgs_ab
