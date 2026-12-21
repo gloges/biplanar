@@ -34,7 +34,20 @@ def load_path_bigraphs(folder: str, seq: Sequence[int]) -> list[BiGraph]:
 
 
 def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -> list[BiGraph]:
-    """Filter bi-graphs down to their minimal elements."""
+    """Return the minimal bi-graphs in `bigraphs`.
+
+    Parameters
+    ----------
+    bigraphs : Iterable[BiGraph]
+        Bi-graphs to compare under the `<=` partial order.
+    progress : bool, optional (default=True)
+        Whether to display a progress bar.
+
+    Returns
+    -------
+    list[BiGraph]
+        The anti-chain of minimal elements of `bigraphs`.
+    """
     min_els = []
     bigraphs_iter = tqdm(bigraphs, ascii=True) if progress else bigraphs
     for bg in bigraphs_iter:
@@ -50,12 +63,17 @@ def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -
 def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
     """Return all `P(pqr)` path bi-graphs.
 
+    `P(pq)` and `P(qr)` path bi-graphs with isomorphic subgraphs induced by the group of `q` nodes
+    are composed to form `P(pqr)` path bi-graphs containing each required edge exactly once.
+    The labels are then removed from the central `q` nodes, leaving two groups of labeled nodes
+    of size `p` and `r`, and the graphs pruned.
+
     No attempt is made to remove duplicates or find minimal elements.
 
     Parameters
     ----------
     folder : str
-        Base director containing the path bi-graph data.
+        Base directory containing the path bi-graph data.
         Data are loaded from `<folder>/length-2/<p><q>.tsv` and `<folder>/length-2/<q><r>.tsv`.
     p, q, r : int
         Inflation sizes for the three nodes in the path.
@@ -63,7 +81,8 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
     Returns
     -------
     list[BiGraph]
-        `P(pqr)` path bi-graphs formed by composing compatible `P(pq)` and `P(qr)` path bi-graphs.
+        `P(pqr)` path bi-graphs formed by composing and pruning
+        compatible `P(pq)` and `P(qr)` path bi-graphs.
     """
     bgs_a = {}
     bgs_b = {}
