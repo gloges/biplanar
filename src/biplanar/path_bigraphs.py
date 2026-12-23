@@ -107,8 +107,10 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
     print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}", flush=True)
 
     bgs_ab = []
+    if bgs_a.keys() != bgs_b.keys():
+        raise ValueError("Unexpected: key sets do not match")
 
-    print(f"Combining by common K{q} subgraph...")
+    print(f"Combining by common K{q} subgraphs...")
     for i, key in enumerate(bgs_a):
         bg_pair_iter = tqdm(
             product(bgs_a[key], bgs_b[key]),
@@ -116,17 +118,18 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
             ascii=True,
             desc=f"{i+1:4}/{len(bgs_a)}"
         )
-        for (bg_a, subgraphs_a), (bg_b, subgraphs_b) in bg_pair_iter:
-            for j0, j1 in [(0, 1), (1, 0)]:
-                if subgraphs_a[0] != subgraphs_b[j0] or subgraphs_a[1] != subgraphs_b[j1]:
-                    continue
-                bg_ab = BiGraph(
-                    nx.compose(bg_a.graphs[0], bg_b.graphs[j0]),
-                    nx.compose(bg_a.graphs[1], bg_b.graphs[j1])
-                )
-                if all(nx.is_planar(g) for g in bg_ab.graphs):
-                    bg_ab.remove_group_labels(range(p + r, p + q + r))
-                    bg_ab.prune()
-                    bgs_ab.append(bg_ab)
+        for bg_a, bg_b in bg_pair_iter:
+            g0_a, g1_a = bg_a.graphs
+            for g0_b, g1_b in (bg_b.graphs, reversed(bg_b.graphs)):
+                subgraph_a = nx.subgraph(g0_a, range(p + r, p + q + r))
+                subgraph_b = nx.subgraph(g0_b, range(p + r, p + q + r))
+                for iso in nx.isomorphism.GraphMatcher(subgraph_a, subgraph_b).isomorphisms_iter():
+                    bg_ab = BiGraph(
+                        nx.compose(nx.relabel_nodes(g0_a, iso), g0_b),
+                        nx.compose(nx.relabel_nodes(g1_a, iso), g1_b)
+                    )
+                    if all(nx.is_planar(g) for g in bg_ab.graphs):
+                        bg_ab.remove_group_labels(range(p + r, p + q + r))
+                        bgs_ab.append(bg_ab)
 
     return bgs_ab
