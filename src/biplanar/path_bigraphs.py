@@ -66,9 +66,10 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
     `P(pq)` and `P(qr)` path bi-graphs with isomorphic subgraphs induced by the group of `q` nodes
     are composed to form `P(pqr)` path bi-graphs containing each required edge exactly once.
     The labels are then removed from the central `q` nodes, leaving two groups of labeled nodes
-    of size `p` and `r`, and the graphs pruned.
+    of size `p` and `r`.
 
-    No attempt is made to remove duplicates or find minimal elements.
+    Returned bi-graphs are not pruned, and no attempt is made to remove duplicates
+    or to find minimal elements.
 
     Parameters
     ----------
@@ -88,27 +89,29 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
     bgs_b = {}
     for bg in load_path_bigraphs(folder, [p, q]):
         bg.set_group_labels(dict(enumerate(q * 'M', start=p)))
-        subgraphs = [nx.subgraph(g, range(p, p + q)) for g in bg.graphs]
-        encodings = [nx.to_graph6_bytes(g, header=False)[:-1] for g in subgraphs]
+        degrees = []
         for g in bg.graphs:
+            degrees.append(tuple(sorted(d for _, d in nx.subgraph(g, range(p, p + q)).degree)))
             nx.relabel_nodes(g, {p + i: p + r + i for i in range(q)}, copy=False)
-        bgs_a.setdefault(tuple(sorted(encodings)), []).append((bg, encodings))
+        bgs_a.setdefault(tuple(sorted(degrees)), []).append(bg)
+    print(f"Loaded P({p}{q}) bi-graphs: {sum(len(xx) for xx in bgs_a.values())}", flush=True)
+
     for bg in load_path_bigraphs(folder, [q, r]):
         bg.set_group_labels(dict(enumerate(q * 'M')))
-        subgraphs = [nx.subgraph(g, range(q)) for g in bg.graphs]
-        encodings = [nx.to_graph6_bytes(g, header=False)[:-1] for g in subgraphs]
+        degrees = []
         for g in bg.graphs:
+            degrees.append(tuple(sorted(d for _, d in nx.subgraph(g, range(q)).degree)))
             nx.relabel_nodes(g, {i: p + r + q + i for i in range(q)}, copy=False)
             nx.relabel_nodes(g, {q + i: p + i for i in range(r)}, copy=False)
             nx.relabel_nodes(g, {p + r + q + i: p + r + i for i in range(q)}, copy=False)
-        bgs_b.setdefault(tuple(sorted(encodings)), []).append((bg, encodings))
-
-    print(f"Loaded P({p}{q}) bi-graphs: {sum(len(xx) for xx in bgs_a.values())}")
-    print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}")
+        bgs_b.setdefault(tuple(sorted(degrees)), []).append(bg)
+    print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}", flush=True)
 
     bgs_ab = []
+    if bgs_a.keys() != bgs_b.keys():
+        raise ValueError("Unexpected: key sets do not match")
 
-    print(f"Combining by common K{q} subgraph...")
+    print(f"Combining by common K{q} subgraphs...")
     for i, key in enumerate(bgs_a):
         bg_pair_iter = tqdm(
             product(bgs_a[key], bgs_b[key]),
@@ -116,17 +119,18 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
             ascii=True,
             desc=f"{i+1:4}/{len(bgs_a)}"
         )
-        for (bg_a, subgraphs_a), (bg_b, subgraphs_b) in bg_pair_iter:
-            for j0, j1 in [(0, 1), (1, 0)]:
-                if subgraphs_a[0] != subgraphs_b[j0] or subgraphs_a[1] != subgraphs_b[j1]:
-                    continue
-                bg_ab = BiGraph(
-                    nx.compose(bg_a.graphs[0], bg_b.graphs[j0]),
-                    nx.compose(bg_a.graphs[1], bg_b.graphs[j1])
-                )
-                if all(nx.is_planar(g) for g in bg_ab.graphs):
-                    bg_ab.remove_group_labels(range(p + r, p + q + r))
-                    bg_ab.prune()
-                    bgs_ab.append(bg_ab)
+        for bg_a, bg_b in bg_pair_iter:
+            g0_a, g1_a = bg_a.graphs
+            for g0_b, g1_b in (bg_b.graphs, reversed(bg_b.graphs)):
+                subgraph_a = nx.subgraph(g0_a, range(p + r, p + q + r))
+                subgraph_b = nx.subgraph(g0_b, range(p + r, p + q + r))
+                for iso in nx.isomorphism.GraphMatcher(subgraph_a, subgraph_b).isomorphisms_iter():
+                    bg_ab = BiGraph(
+                        nx.compose(nx.relabel_nodes(g0_a, iso), g0_b),
+                        nx.compose(nx.relabel_nodes(g1_a, iso), g1_b)
+                    )
+                    if all(nx.is_planar(g) for g in bg_ab.graphs):
+                        bg_ab.remove_group_labels(range(p + r, p + q + r))
+                        bgs_ab.append(bg_ab)
 
     return bgs_ab
