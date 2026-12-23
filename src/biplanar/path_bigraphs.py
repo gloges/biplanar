@@ -33,6 +33,30 @@ def load_path_bigraphs(folder: str, seq: Sequence[int]) -> list[BiGraph]:
     return bgs
 
 
+def save_path_bigraphs(folder: str, seq: Sequence[int], bigraphs: Iterable[BiGraph]) -> None:
+    """Save path bi-graphs to a TSV file.
+
+    Each bi-graph is encoded with :meth:`BiGraph.to_tsv_bytes`.
+    The resulting byte encodings are sorted lexicographically and written to the selected file,
+    one encoding per line.
+
+    Parameters
+    ----------
+    folder : str
+        Base directory containing the `length-N` data subdirectories.
+    seq : Sequence[int]
+        Sequence of inflation sizes for the path. The sequence length selects the `length-N`
+        directory and its integer values are concatenated to form the filename.
+
+        For example, `seq=[1, 5, 3]` resolves to `<folder>/length-3/153.tsv`.
+    bigraphs : Iterable[BiGraph]
+        Bi-graphs to save.
+    """
+    filepath = folder + f"/length-{len(seq)}/" + "".join(str(s) for s in seq) + ".tsv"
+    with open(filepath, "wb") as file_out:
+        file_out.writelines(sorted([bg.to_tsv_bytes() for bg in bigraphs]))
+
+
 def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -> list[BiGraph]:
     """Return the minimal bi-graphs in `bigraphs`.
 
