@@ -66,9 +66,10 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
     `P(pq)` and `P(qr)` path bi-graphs with isomorphic subgraphs induced by the group of `q` nodes
     are composed to form `P(pqr)` path bi-graphs containing each required edge exactly once.
     The labels are then removed from the central `q` nodes, leaving two groups of labeled nodes
-    of size `p` and `r`, and the graphs pruned.
+    of size `p` and `r`.
 
-    No attempt is made to remove duplicates or find minimal elements.
+    Returned bi-graphs are not pruned, and no attempt is made to remove duplicates
+    or to find minimal elements.
 
     Parameters
     ----------
