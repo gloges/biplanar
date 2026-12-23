@@ -39,7 +39,11 @@ class BiGraph():
 
     _graph: tuple[nx.Graph[int], nx.Graph[int]]
 
-    def __init__(self, incoming_graph_data_0, incoming_graph_data_1) -> None:
+    def __init__(
+        self,
+        incoming_graph_data_0: nx.Graph[int] | Iterable[tuple[int, int]] | None = None,
+        incoming_graph_data_1: nx.Graph[int] | Iterable[tuple[int, int]] | None = None
+    ) -> None:
         self._graph = (nx.Graph(incoming_graph_data_0), nx.Graph(incoming_graph_data_1))
 
     @classmethod
