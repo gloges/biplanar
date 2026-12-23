@@ -88,23 +88,23 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
     bgs_b = {}
     for bg in load_path_bigraphs(folder, [p, q]):
         bg.set_group_labels(dict(enumerate(q * 'M', start=p)))
-        subgraphs = [nx.subgraph(g, range(p, p + q)) for g in bg.graphs]
-        encodings = [nx.to_graph6_bytes(g, header=False)[:-1] for g in subgraphs]
+        degrees = []
         for g in bg.graphs:
+            degrees.append(tuple(sorted(d for _, d in nx.subgraph(g, range(p, p + q)).degree)))
             nx.relabel_nodes(g, {p + i: p + r + i for i in range(q)}, copy=False)
-        bgs_a.setdefault(tuple(sorted(encodings)), []).append((bg, encodings))
+        bgs_a.setdefault(tuple(sorted(degrees)), []).append(bg)
+    print(f"Loaded P({p}{q}) bi-graphs: {sum(len(xx) for xx in bgs_a.values())}", flush=True)
+
     for bg in load_path_bigraphs(folder, [q, r]):
         bg.set_group_labels(dict(enumerate(q * 'M')))
-        subgraphs = [nx.subgraph(g, range(q)) for g in bg.graphs]
-        encodings = [nx.to_graph6_bytes(g, header=False)[:-1] for g in subgraphs]
+        degrees = []
         for g in bg.graphs:
+            degrees.append(tuple(sorted(d for _, d in nx.subgraph(g, range(q)).degree)))
             nx.relabel_nodes(g, {i: p + r + q + i for i in range(q)}, copy=False)
             nx.relabel_nodes(g, {q + i: p + i for i in range(r)}, copy=False)
             nx.relabel_nodes(g, {p + r + q + i: p + r + i for i in range(q)}, copy=False)
-        bgs_b.setdefault(tuple(sorted(encodings)), []).append((bg, encodings))
-
-    print(f"Loaded P({p}{q}) bi-graphs: {sum(len(xx) for xx in bgs_a.values())}")
-    print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}")
+        bgs_b.setdefault(tuple(sorted(degrees)), []).append(bg)
+    print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}", flush=True)
 
     bgs_ab = []
 
