@@ -131,17 +131,14 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
         bgs_b.setdefault(tuple(sorted(degrees)), []).append(bg)
     print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}", flush=True)
 
-    bgs_ab = []
-    if bgs_a.keys() != bgs_b.keys():
-        raise ValueError("Unexpected: key sets do not match")
-
     print(f"Combining by common K{q} subgraphs...")
-    for i, key in enumerate(bgs_a):
+    bgs_ab = []
+    for i, key in enumerate(bgs_a.keys() & bgs_b.keys()):
         bg_pair_iter = tqdm(
             product(bgs_a[key], bgs_b[key]),
             total=len(bgs_a[key]) * len(bgs_b[key]),
             ascii=True,
-            desc=f"{i+1:4}/{len(bgs_a)}"
+            desc=f"{i+1:4}/{len(bgs_a)} ({len(bgs_ab)} minimal elements)"
         )
         for bg_a, bg_b in bg_pair_iter:
             g0_a, g1_a = bg_a.graphs
@@ -153,8 +150,21 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
                         nx.compose(nx.relabel_nodes(g0_a, iso), g0_b),
                         nx.compose(nx.relabel_nodes(g1_a, iso), g1_b)
                     )
-                    if all(nx.is_planar(g) for g in bg_ab.graphs):
-                        bg_ab.remove_group_labels(range(p + r, p + q + r))
-                        bgs_ab.append(bg_ab)
-
-    return bgs_ab
+                    if not all(nx.is_planar(g) for g in bg_ab.graphs):
+                        continue
+                    bg_ab.remove_group_labels(range(p + r, p + q + r))
+                    bg_pruned = bg_ab.copy()
+                    bg_pruned.prune()
+                    bg_pruned.compute_orbit()
+                    if any(bg2_pruned <= bg_pruned for _, bg2_pruned in bgs_ab):
+                        continue
+                    bgs_ab = [
+                        (bg2, bg2_pruned)
+                        for bg2, bg2_pruned in bgs_ab
+                        if not bg_pruned <= bg2_pruned
+                    ]
+                    bgs_ab.append((bg_ab, bg_pruned))
+                    bg_pair_iter.set_description(
+                        f"{i+1:4}/{len(bgs_a)} ({len(bgs_ab)} minimal elements)"
+                    )
+    return [bg for bg, _ in bgs_ab]
