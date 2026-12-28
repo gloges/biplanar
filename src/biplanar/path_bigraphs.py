@@ -73,6 +73,7 @@ def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -
         The anti-chain of minimal elements of `bigraphs`.
     """
     min_els = []
+    bigraphs = sorted(bigraphs, key=lambda bg: sum(len(g) for g in bg.graphs))
     bigraphs_iter = tqdm(bigraphs, ascii=True) if progress else bigraphs
     for bg in bigraphs_iter:
         if not any(bg2 <= bg for bg2 in min_els):
