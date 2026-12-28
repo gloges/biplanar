@@ -38,6 +38,7 @@ class BiGraph():
     """
 
     _graph: tuple[nx.Graph[int], nx.Graph[int]]
+    _orbit: list[tuple[nx.Graph[int], nx.Graph[int]]]
 
     def __init__(
         self,
@@ -435,7 +436,6 @@ class BiGraph():
                 [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
             )
             g.graph.pop("duals", None)
-            g.graph.pop("addable-edges", None)
 
     def has_edge(self, u: int, v: int) -> bool:
         """Return whether either graph contains an edge between `u` and `v`.
@@ -531,6 +531,19 @@ class BiGraph():
     #   Partial order
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
 
+    def compute_orbit(self) -> None:
+        """Compute and save all simultaneous reindexings of the labeled nodes."""
+        self._orbit = [
+            (
+                nx.relabel_nodes(self._graph[0], node_perm),
+                nx.relabel_nodes(self._graph[1], node_perm)
+            )
+            for node_perm in self.labeled_node_permutations()
+        ]
+        for g_a, g_b in self._orbit:
+            g_a.graph.pop("duals", None)
+            g_b.graph.pop("duals", None)
+
     def __le__(self, other: object) -> bool | NotImplementedType:
         if not isinstance(other, BiGraph):
             return NotImplemented
@@ -541,17 +554,11 @@ class BiGraph():
                 f"{self.group_labels} vs. {other.group_labels}"
             )
 
-        for node_perm in self.labeled_node_permutations():
-            for graphs_ordered in (self._graph, reversed(self._graph)):
-                graphs_relabeled = []
-                for g in graphs_ordered:
-                    g_relabeled = nx.relabel_nodes(g, node_perm)
-                    g_relabeled.graph.pop("duals", None)
-                    g_relabeled.graph.pop("addable-edges", None)
-                    graphs_relabeled.append(g_relabeled)
-
-                if all(pl_poset_le(gi, gj) for gi, gj in zip(graphs_relabeled, other._graph)):
-                    return True
+        for g_a, g_b in self._orbit:
+            if pl_poset_le(g_a, other._graph[0]) and pl_poset_le(g_b, other._graph[1]):
+                return True
+            if pl_poset_le(g_a, other._graph[1]) and pl_poset_le(g_b, other._graph[0]):
+                return True
 
         return False
 
@@ -565,16 +572,10 @@ class BiGraph():
                 f"{self.group_labels} vs. {other.group_labels}"
             )
 
-        for node_perm in self.labeled_node_permutations():
-            for graphs_ordered in (self._graph, reversed(self._graph)):
-                graphs_relabeled = []
-                for g in graphs_ordered:
-                    g_relabeled = nx.relabel_nodes(g, node_perm)
-                    g_relabeled.graph.pop("duals", None)
-                    g_relabeled.graph.pop("addable-edges", None)
-                    graphs_relabeled.append(g_relabeled)
-
-                if all(pl_poset_eq(gi, gj) for gi, gj in zip(graphs_relabeled, other._graph)):
-                    return True
+        for g_a, g_b in self._orbit:
+            if pl_poset_eq(g_a, other._graph[0]) and pl_poset_eq(g_b, other._graph[1]):
+                return True
+            if pl_poset_eq(g_a, other._graph[1]) and pl_poset_eq(g_b, other._graph[0]):
+                return True
 
         return False

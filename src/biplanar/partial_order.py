@@ -254,78 +254,6 @@ def compute_maximal_pl_duals[T](g: nx.Graph[T], name: str = "group") -> None:
     ]
 
 
-def compute_maximal_labeled_edge_combos[T](g: nx.Graph[T], name: str = "group") -> None:
-    """Compute and save all maximal combinations of edges between labeled nodes.
-
-    A labeled edge combo is a set of edges between labeled nodes which can be added to `g` while
-    retaining planarity. A combo is maximal if it is not a subset of any other labeled edge combo.
-
-    After calling this method, the list of maximal labeled edge combos with respect to `name`
-    can be accessed by `g.graph["addable-edges"][name]`.
-
-    Parameters
-    ----------
-    g : nx.Graph[T]
-        A partially labeled graph.
-    name : str, optional (default="group")
-        Attribute name used to distinguish between labeled and unlabeled nodes.
-
-    Examples
-    --------
-    >>> g = nx.empty_graph(3)
-    >>> nx.set_node_attributes(g, dict(enumerate("AABB")), "group")
-    >>> compute_maximal_labeled_edge_combos(g)
-    >>> g.graph["addable-edges"]["group"]
-    {frozenset({frozenset({0, 1}), frozenset({0, 2}), frozenset({1, 2})})}
-
-    In the following example the `0—1` and `0—2` edges are both possible but not simultaneously:
-
-    >>> g = nx.complete_graph(5)
-    >>> g.remove_edges_from([(0, 1), (0, 2)])
-    >>> nx.set_node_attributes(g, dict(enumerate("AAA")), "group")
-    >>> compute_maximal_labeled_edge_combos(g)
-    >>> for combo in g.graph["addable-edges"]["group"]:
-    ...     print(combo)
-    frozenset({frozenset({0, 1}), frozenset({1, 2})})
-    frozenset({frozenset({0, 2}), frozenset({1, 2})})
-    """
-    # Collect pairs of labeled nodes and extract those which are edges in the graph
-    # (these will be in every maximal edge combo)
-    edges = list(combinations(nx.get_node_attributes(g, name).keys(), r=2))
-    edge_set_0 = []
-    for i, (u, v) in reversed(list(enumerate(edges))):
-        if g.has_edge(u, v):
-            edge_set_0.append(frozenset({u, v}))
-            edges.pop(i)
-
-    g.graph.setdefault("addable-edges", {})[name] = set[frozenset[frozenset[T]]]()
-
-    # Grow combos of compatible edges (store increasing sequences of indices into 'edges')
-    # Check *all* edges to see if the combo is maximal, but only save to the set
-    # of larger index combos if the sequence remains increasing (to avoid duplicates)
-    index_combos = [()]
-    while index_combos:
-        index_combos_larger = []
-        for index_combo in index_combos:
-            is_maximal = True
-            for i in range(len(edges)):
-                if i in index_combo:
-                    continue
-                index_combo_new = (*index_combo, i)
-                g_aug = g.copy()
-                for j in index_combo_new:
-                    g_aug.add_edge(*edges[j])
-                if nx.is_planar(g_aug):
-                    is_maximal = False
-                    if not index_combo or i > max(index_combo):
-                        index_combos_larger.append(index_combo_new)
-            if is_maximal:
-                g.graph["addable-edges"][name].add(
-                    frozenset({*edge_set_0, *[frozenset(edges[i]) for i in index_combo]})
-                )
-        index_combos = index_combos_larger
-
-
 def are_pl_dual(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     """Return whether the graphs' *composition-union* is planar.
 
@@ -397,18 +325,6 @@ def pl_poset_le(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     if "duals" not in h.graph or name not in h.graph["duals"]:
         compute_maximal_pl_duals(h, name)
 
-    if "addable-edges" not in g.graph or name not in g.graph["addable-edges"]:
-        compute_maximal_labeled_edge_combos(g, name)
-    if "addable-edges" not in h.graph or name not in h.graph["addable-edges"]:
-        compute_maximal_labeled_edge_combos(h, name)
-
-    for addable_edges_h in h.graph["addable-edges"][name]:
-        if not any(
-            addable_edges_h <= addable_edges_g
-            for addable_edges_g in g.graph["addable-edges"][name]
-        ):
-            return False
-
     return all(are_pl_dual(g, h_dual, name) for h_dual in h.graph["duals"][name])
 
 
@@ -427,14 +343,6 @@ def pl_poset_eq(g: nx.Graph, h: nx.Graph, name: str = "group") -> bool:
     bool
         `True` if both `g ≾ h` and `h ≾ g`; otherwise `False`.
     """
-
-    if "addable-edges" not in g.graph or name not in g.graph["addable-edges"]:
-        compute_maximal_labeled_edge_combos(g, name)
-    if "addable-edges" not in h.graph or name not in h.graph["addable-edges"]:
-        compute_maximal_labeled_edge_combos(h, name)
-    if g.graph["addable-edges"][name] != h.graph["addable-edges"][name]:
-        return False
-
     return pl_poset_le(g, h, name) and pl_poset_le(h, g, name)  # pylint: disable=W1114
 
 
@@ -562,28 +470,26 @@ def unique_elements[T](
     list[nx.Graph[T]]
         Representatives of the equivalence classes represented by `graphs`.
         No pair of returned graphs satisfies `pl_poset_eq(g, h, name)`.
-        Every graph in `graphs` is equivalent to at least one returned graph.
+        Every graph in `graphs` is equivalent to exactly one returned graph.
 
     Notes
     -----
     “Unique” here means unique up to *pl*-poset equivalence, not graph isomorphism.
-    Each graph in `graphs` must have the `addable-edges` precomputed under `name` using
-    :func:`compute_maximal_labeled_edge_combos`.
     """
-    unique_graphs_by_combos = {}
+    unique_graphs = []
     if progress:
         graphs = tqdm(graphs, ascii=True)
     for g in graphs:
-        key = frozenset(g.graph["addable-edges"][name])
-        equiv = [pl_poset_eq(g, gi, name) for gi in unique_graphs_by_combos.setdefault(key, [])]
-        if not any(equiv):
-            # 'g' is distinct from all those processed so far
-            unique_graphs_by_combos[key].append(g)
-            continue
-        # 'g' is equivalent to a graph that has already been processed
-        # Replace it if 'g' has (fewer nodes) or (the same number of nodes and fewer edges)
-        i = equiv.index(True)
-        g_equiv = unique_graphs_by_combos[key][i]
-        if (len(g), g.number_of_edges()) < (len(g_equiv), g_equiv.number_of_edges()):
-            unique_graphs_by_combos[key][i] = g
-    return [g for unique_graphs in unique_graphs_by_combos.values() for g in unique_graphs]
+        i = 0
+        while i < len(unique_graphs) and not pl_poset_eq(g, unique_graphs[i], name):
+            i += 1
+        if i == len(unique_graphs):
+            # 'g' is not equivalent to any of the graphs which have already been processed
+            unique_graphs.append(g)
+        else:
+            # 'g' is equivalent to a graph that has already been processed
+            # Replace it if 'g' has (fewer nodes) or (the same number of nodes and fewer edges)
+            g_equiv = unique_graphs[i]
+            if (len(g), g.number_of_edges()) < (len(g_equiv), g_equiv.number_of_edges()):
+                unique_graphs[i] = g
+    return unique_graphs
