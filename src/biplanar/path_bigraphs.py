@@ -73,6 +73,7 @@ def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -
         The anti-chain of minimal elements of `bigraphs`.
     """
     min_els = []
+    bigraphs = sorted(bigraphs, key=lambda bg: sum(len(g) for g in bg.graphs))
     bigraphs_iter = tqdm(bigraphs, ascii=True) if progress else bigraphs
     for bg in bigraphs_iter:
         if not any(bg2 <= bg for bg2 in min_els):
@@ -85,15 +86,12 @@ def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -
 
 # pylint: disable=R0914:too-many-locals
 def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
-    """Return all `P(pqr)` path bi-graphs.
+    """Return the minimal `P(pqr)` path bi-graphs.
 
-    `P(pq)` and `P(qr)` path bi-graphs with isomorphic subgraphs induced by the group of `q` nodes
-    are composed to form `P(pqr)` path bi-graphs containing each required edge exactly once.
-    The labels are then removed from the central `q` nodes, leaving two groups of labeled nodes
-    of size `p` and `r`.
-
-    Returned bi-graphs are not pruned, and no attempt is made to remove duplicates
-    or to find minimal elements.
+    Compose compatible `P(pq)` and `P(qr)` bi-graphs by identifying their shared `q`-node
+    subgraphs. Remove labels from these central nodes, then filter the composites to their
+    minimal elements under the partial order. The returned bi-graphs are not pruned,
+    so they retain the `q` unlabeled central nodes in each graph.
 
     Parameters
     ----------
@@ -101,13 +99,12 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
         Base directory containing the path bi-graph data.
         Data are loaded from `<folder>/length-2/<p><q>.tsv` and `<folder>/length-2/<q><r>.tsv`.
     p, q, r : int
-        Inflation sizes for the three nodes in the path.
+        Inflation sizes for the three nodes in the path; `q` is the shared central size.
 
     Returns
     -------
     list[BiGraph]
-        `P(pqr)` path bi-graphs formed by composing and pruning
-        compatible `P(pq)` and `P(qr)` path bi-graphs.
+        Minimal `P(pqr)` path bi-graphs formed from compatible `P(pq)` and `P(qr)` path bi-graphs.
     """
     bgs_a = {}
     bgs_b = {}
@@ -131,17 +128,14 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
         bgs_b.setdefault(tuple(sorted(degrees)), []).append(bg)
     print(f"Loaded P({q}{r}) bi-graphs: {sum(len(xx) for xx in bgs_b.values())}", flush=True)
 
-    bgs_ab = []
-    if bgs_a.keys() != bgs_b.keys():
-        raise ValueError("Unexpected: key sets do not match")
-
     print(f"Combining by common K{q} subgraphs...")
-    for i, key in enumerate(bgs_a):
+    bgs_ab = []
+    for i, key in enumerate(bgs_a.keys() & bgs_b.keys()):
         bg_pair_iter = tqdm(
             product(bgs_a[key], bgs_b[key]),
             total=len(bgs_a[key]) * len(bgs_b[key]),
             ascii=True,
-            desc=f"{i+1:4}/{len(bgs_a)}"
+            desc=f"{i+1:4}/{len(bgs_a)} ({len(bgs_ab)} minimal elements)"
         )
         for bg_a, bg_b in bg_pair_iter:
             g0_a, g1_a = bg_a.graphs
@@ -153,8 +147,21 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
                         nx.compose(nx.relabel_nodes(g0_a, iso), g0_b),
                         nx.compose(nx.relabel_nodes(g1_a, iso), g1_b)
                     )
-                    if all(nx.is_planar(g) for g in bg_ab.graphs):
-                        bg_ab.remove_group_labels(range(p + r, p + q + r))
-                        bgs_ab.append(bg_ab)
-
-    return bgs_ab
+                    if not all(nx.is_planar(g) for g in bg_ab.graphs):
+                        continue
+                    bg_ab.remove_group_labels(range(p + r, p + q + r))
+                    bg_pruned = bg_ab.copy()
+                    bg_pruned.prune()
+                    bg_pruned.compute_orbit()
+                    if any(bg2_pruned <= bg_pruned for _, bg2_pruned in bgs_ab):
+                        continue
+                    bgs_ab = [
+                        (bg2, bg2_pruned)
+                        for bg2, bg2_pruned in bgs_ab
+                        if not bg_pruned <= bg2_pruned
+                    ]
+                    bgs_ab.append((bg_ab, bg_pruned))
+                    bg_pair_iter.set_description(
+                        f"{i+1:4}/{len(bgs_a)} ({len(bgs_ab)} minimal elements)"
+                    )
+    return [bg for bg, _ in bgs_ab]
