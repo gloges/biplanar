@@ -435,7 +435,6 @@ class BiGraph():
                 [(i, {"group": group}) for i, group in enumerate(groups, start=first_new_labeled)]
             )
             g.graph.pop("duals", None)
-            g.graph.pop("addable-edges", None)
 
     def has_edge(self, u: int, v: int) -> bool:
         """Return whether either graph contains an edge between `u` and `v`.

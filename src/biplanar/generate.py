@@ -9,11 +9,7 @@ import networkx as nx
 from networkx.algorithms.isomorphism import GraphMatcher
 from tqdm import tqdm
 from .bigraph import BiGraph
-from .partial_order import (
-    compute_maximal_labeled_edge_combos,
-    compute_maximal_pl_duals,
-    unique_elements
-)
+from .partial_order import compute_maximal_pl_duals, unique_elements
 
 
 def powerset[T](iterable: Iterable[T], /) -> chain[tuple[T, ...]]:
@@ -289,9 +285,8 @@ def partially_labeled_graphs(
                         new_g0_graphs.append(g_new)
             g0_graphs = new_g0_graphs
 
-    for g in tqdm(graphs, ascii=True, desc="precomputing maximal duals & edge combos"):
+    for g in tqdm(graphs, ascii=True, desc="precomputing maximal duals"):
         compute_maximal_pl_duals(g)
-        compute_maximal_labeled_edge_combos(g)
 
     return unique_elements(graphs, name, progress=True)
 
