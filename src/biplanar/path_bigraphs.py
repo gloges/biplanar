@@ -86,15 +86,12 @@ def minimal_elements(bigraphs: Iterable[BiGraph], /, *, progress: bool = True) -
 
 # pylint: disable=R0914:too-many-locals
 def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
-    """Return all `P(pqr)` path bi-graphs.
+    """Return the minimal `P(pqr)` path bi-graphs.
 
-    `P(pq)` and `P(qr)` path bi-graphs with isomorphic subgraphs induced by the group of `q` nodes
-    are composed to form `P(pqr)` path bi-graphs containing each required edge exactly once.
-    The labels are then removed from the central `q` nodes, leaving two groups of labeled nodes
-    of size `p` and `r`.
-
-    Returned bi-graphs are not pruned, and no attempt is made to remove duplicates
-    or to find minimal elements.
+    Compose compatible `P(pq)` and `P(qr)` bi-graphs by identifying their shared `q`-node
+    subgraphs. Remove labels from these central nodes, then filter the composites to their
+    minimal elements under the partial order. The returned bi-graphs are not pruned,
+    so they retain the `q` unlabeled central nodes in each graph.
 
     Parameters
     ----------
@@ -102,13 +99,12 @@ def length_3_path_bigraph(folder: str, p: int, q: int, r: int) -> list[BiGraph]:
         Base directory containing the path bi-graph data.
         Data are loaded from `<folder>/length-2/<p><q>.tsv` and `<folder>/length-2/<q><r>.tsv`.
     p, q, r : int
-        Inflation sizes for the three nodes in the path.
+        Inflation sizes for the three nodes in the path; `q` is the shared central size.
 
     Returns
     -------
     list[BiGraph]
-        `P(pqr)` path bi-graphs formed by composing and pruning
-        compatible `P(pq)` and `P(qr)` path bi-graphs.
+        Minimal `P(pqr)` path bi-graphs formed from compatible `P(pq)` and `P(qr)` path bi-graphs.
     """
     bgs_a = {}
     bgs_b = {}
