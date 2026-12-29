@@ -190,10 +190,18 @@ class BiGraph():
         b'AAB\\tDhc\\tEhCG\\n'
         """
         group_bytes = b"".join(gr.encode("ascii") for gr in self.group_labels)
-        graph_bytes = sorted([
-            nx.to_graph6_bytes(g, range(len(g)), header=False)
-            for g in self._graph
-        ])
+
+        # Create copies with nodes added in order to ensure
+        # that nx.to_graph6_bytes works as intended
+        graph_bytes = []
+        for g in self._graph:
+            n = g.number_of_nodes()
+            g2 = nx.Graph()
+            g2.add_nodes_from(range(n))
+            g2.add_edges_from(g.edges)
+            graph_bytes.append(nx.to_graph6_bytes(g2, range(n), header=False))
+        graph_bytes = sorted(graph_bytes)
+
         return group_bytes + b'\t' + graph_bytes[0].replace(b'\n', b'\t') + graph_bytes[1]
 
     # ~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~--~~==~~
