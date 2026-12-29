@@ -7,18 +7,20 @@ import networkx as nx
 from .bigraph import BiGraph
 
 
-def load_path_bigraphs(folder: str, seq: Sequence[int]) -> list[BiGraph]:
+def load_path_bigraphs(folder: str, seq: Sequence[int], *, full: bool = False) -> list[BiGraph]:
     """Load path bi-graphs from a TSV file.
 
     Parameters
     ----------
     folder : str
-        Base directory containing the `length-N` data subdirectories.
+        Base directory containing the `length-N` or `length-N-full` data subdirectories.
     seq : Sequence[int]
         Sequence of inflation sizes for the path. The sequence length selects the `length-N`
-        directory and its integer values are concatenated to form the filename.
+        or `length-N-full` directory and its integer values are concatenated to form the filename.
 
-        For example, `seq=[1, 5]` resolves to `<folder>/length-2/15.tsv`.
+        For example, `seq=[1, 5]` with `full=False` resolves to `<folder>/length-2/15.tsv`.
+    full : bool, optional (default = False)
+        If `True`, select the file from the `length-N-full` subdirectory; otherwise, `length-N`.
 
     Returns
     -------
@@ -26,14 +28,21 @@ def load_path_bigraphs(folder: str, seq: Sequence[int]) -> list[BiGraph]:
         One bi-graph for each TSV line in the selected file.
     """
     bgs = []
-    filepath = folder + f"/length-{len(seq)}/" + "".join(str(s) for s in seq) + ".tsv"
+    filepath = folder + f"/length-{len(seq)}" + ("-full/" if full else "/")
+    filepath += "".join(str(s) for s in seq) + ".tsv"
     with open(filepath, "r") as file_in:
         for line in file_in.readlines():
             bgs.append(BiGraph.from_tsv_bytes(bytes(line, encoding="ascii")))
     return bgs
 
 
-def save_path_bigraphs(folder: str, seq: Sequence[int], bigraphs: Iterable[BiGraph]) -> None:
+def save_path_bigraphs(
+    folder: str,
+    seq: Sequence[int],
+    bigraphs: Iterable[BiGraph],
+    *,
+    full: bool = False
+) -> None:
     """Save path bi-graphs to a TSV file.
 
     Each bi-graph is encoded with :meth:`BiGraph.to_tsv_bytes`.
@@ -43,16 +52,19 @@ def save_path_bigraphs(folder: str, seq: Sequence[int], bigraphs: Iterable[BiGra
     Parameters
     ----------
     folder : str
-        Base directory containing the `length-N` data subdirectories.
+        Base directory containing the `length-N` or `length-N-full` data subdirectories.
     seq : Sequence[int]
         Sequence of inflation sizes for the path. The sequence length selects the `length-N`
-        directory and its integer values are concatenated to form the filename.
+        or `length-N-full` directory and its integer values are concatenated to form the filename.
 
-        For example, `seq=[1, 5, 3]` resolves to `<folder>/length-3/153.tsv`.
+        For example, `seq=[1, 5, 3]` with `full=False` resolves to `<folder>/length-3/153.tsv`.
     bigraphs : Iterable[BiGraph]
         Bi-graphs to save.
+    full : bool, optional (default = False)
+        If `True`, write to a file in the `length-N-full` subdirectory; otherwise, `length-N`.
     """
-    filepath = folder + f"/length-{len(seq)}/" + "".join(str(s) for s in seq) + ".tsv"
+    filepath = folder + f"/length-{len(seq)}" + ("-full/" if full else "/")
+    filepath += "".join(str(s) for s in seq) + ".tsv"
     with open(filepath, "wb") as file_out:
         file_out.writelines(sorted([bg.to_tsv_bytes() for bg in bigraphs]))
 
