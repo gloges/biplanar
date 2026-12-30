@@ -478,7 +478,7 @@ def unique_elements[T](
     """
     unique_graphs = []
     if progress:
-        graphs = tqdm(graphs, ascii=True)
+        graphs = tqdm(graphs, ascii=True, desc="0 unique graphs")
     for g in graphs:
         i = 0
         while i < len(unique_graphs) and not pl_poset_eq(g, unique_graphs[i], name):
@@ -486,6 +486,8 @@ def unique_elements[T](
         if i == len(unique_graphs):
             # 'g' is not equivalent to any of the graphs which have already been processed
             unique_graphs.append(g)
+            if isinstance(graphs, tqdm):
+                graphs.set_description(f"{len(unique_graphs)} unique graphs")
         else:
             # 'g' is equivalent to a graph that has already been processed
             # Replace it if 'g' has (fewer nodes) or (the same number of nodes and fewer edges)
